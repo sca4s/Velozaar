@@ -6,8 +6,8 @@ Velozaar is a static, client-side web application. Security updates and hardenin
 
 | Version | Supported |
 | :--- | :---: |
-| Latest (`v11` / current `main`) | Yes |
-| Earlier builds (`v1`–`v10`) | No |
+| Latest (`v13` / current `main`) | Yes |
+| Earlier builds (`v1`–`v12`) | No |
 
 ---
 

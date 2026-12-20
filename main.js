@@ -10,7 +10,7 @@ import { initFX } from './cursor-and-fx.js';
 import { Game } from './game-engine.js';
 import { Showroom } from './showroom.js';
 
-function showFatal(msg) { const f = document.getElementById('fatal'); if (f) { f.hidden = false; const m = f.querySelector('[data-bind-msg]'); if (m) m.textContent = msg; } const s = document.getElementById('splash'); if (s) s.remove(); }
+function showFatal(msg) { window.__velozaarBooted && window.__velozaarBooted(); const f = document.getElementById('fatal'); if (f) { f.hidden = false; const m = f.querySelector('[data-bind-msg]'); if (m) m.textContent = msg; } const s = document.getElementById('splash'); if (s) s.remove(); }
 
 async function boot() {
   const t0 = performance.now();
@@ -38,6 +38,6 @@ async function boot() {
 
   game.start();
   const wait = Math.max(0, 750 - (performance.now() - t0)); await new Promise(r => setTimeout(r, wait));
-  ui.hideSplash(); game.goDevice();
+  window.__velozaarBooted && window.__velozaarBooted(); ui.hideSplash(); game.goDevice();
 }
 boot().catch(e => { console.error(e); showFatal(String(e && e.message || e)); });

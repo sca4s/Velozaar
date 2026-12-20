@@ -80,7 +80,7 @@ Every world features its own sky dome, parallax skyline, props, landmarks, archi
 
 ## Quick Start (Local Development)
 
-Because Velozaar uses native ES Modules (`<script type="module">`), serve the `velozaar-final/` directory over HTTP rather than opening `index.html` directly via `file://`:
+`index.html` is pre-bundled to work everywhere — double-click `index.html` directly, deploy to **Vercel** or **GitHub Pages**, or serve locally over HTTP while editing the modular `js/` and `css/` source files:
 
 ```bash
 cd velozaar-final
