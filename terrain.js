@@ -8,16 +8,17 @@
 import { buildBundle, box, cyl, cone, ball, loft } from './geo-kit.js';
 import { rngFrom } from './textures.js';
 import { EDGE_TILE, edgeTile } from './props.js';
-import { aqueductProfile, AQ_DEPTH, AQ_HALF, AQ_RAMP, AQ_TROUGH } from './structures.js';
+import { aqueductProfile, AQ_DEPTH, AQ_HALF, AQ_RAMP, AQ_TROUGH, RIVER_HALF } from './structures.js';
 const THREE = window.THREE;
 
 /* ---------------------------- REALISTIC 3D RIVER / WATER SHADER ---------------------------- */
+const _gf = n => (Number.isInteger(n) ? `${n}.0` : String(n));
 export const WATER_VERT = `
 uniform float uTime; uniform float uScroll; uniform float uHalfW; uniform float uAq0; uniform float uAq1; uniform float uDetail;
 varying vec3 vWorld; varying float vDepth; varying float vWaveH;
-#define AQ_HALF ${AQ_HALF}.0
-#define AQ_RAMP ${AQ_RAMP}.0
-#define AQ_TROUGH ${AQ_TROUGH}
+#define AQ_HALF ${_gf(AQ_HALF)}
+#define AQ_RAMP ${_gf(AQ_RAMP)}
+#define AQ_TROUGH ${_gf(AQ_TROUGH)}
 float aqP(float zr) { float a = abs(zr); if (a >= AQ_HALF) return 0.0; if (a <= AQ_HALF - AQ_RAMP) return 1.0; float t = (AQ_HALF - a) / AQ_RAMP; return t * t * (3.0 - 2.0 * t); }
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -48,9 +49,9 @@ uniform float uTime; uniform float uScroll; uniform float uDetail; uniform float
 uniform float uAq0; uniform float uAq1; uniform float uWet; uniform float uNight; uniform float uPlayerX; uniform float uWake; uniform float uSpeed;
 uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform vec3 uAccent;
 varying vec3 vWorld; varying float vDepth; varying float vWaveH;
-#define AQ_HALF ${AQ_HALF}.0
-#define AQ_RAMP ${AQ_RAMP}.0
-#define AQ_TROUGH ${AQ_TROUGH}
+#define AQ_HALF ${_gf(AQ_HALF)}
+#define AQ_RAMP ${_gf(AQ_RAMP)}
+#define AQ_TROUGH ${_gf(AQ_TROUGH)}
 
 float aqP(float zr) {
   float a = abs(zr);
@@ -320,8 +321,20 @@ export class Terrain {
     this.roadMat = new THREE.MeshPhongMaterial({ map: at, color: 0x3b4252, specular: 0x333a46, shininess: 24, envMap: ctx.envMap || null, combine: THREE.MixOperation, reflectivity: 0.04 });
     this.road = new THREE.Mesh(new THREE.PlaneGeometry(46, 800), this.roadMat); this.road.rotation.x = -Math.PI / 2; this.road.position.set(0, 0.09, -300); this.road.receiveShadow = true; this.roadGroup.add(this.road);
     const dt = tex('dashes'); dt.repeat.set(1, 800 / 16);
+    const dt2 = tex('dashesTwoWay'); dt2.repeat.set(1, 800 / 16);
+    this.dashTexOne = dt; this.dashTexTwo = dt2; this.twoWay = false;
     this.dashMat = new THREE.MeshLambertMaterial({ map: dt, color: 0xfacc15, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.dashes = new THREE.Mesh(new THREE.PlaneGeometry(46, 800), this.dashMat); this.dashes.rotation.x = -Math.PI / 2; this.dashes.position.set(0, 0.11, -300); this.dashes.renderOrder = 1; this.roadGroup.add(this.dashes);
+    // Double solid amber median line for 2-Way Traffic Mode (left: same-way · right: oncoming)
+    this.twoWayMat = new THREE.MeshBasicMaterial({ color: 0xffb82e });
+    this.twoWayDivider = new THREE.Group();
+    [-0.36, 0.36].forEach(ox => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 800), this.twoWayMat);
+      m.rotation.x = -Math.PI / 2; m.position.set(ox, 0.125, -300); m.renderOrder = 2;
+      this.twoWayDivider.add(m);
+    });
+    this.twoWayDivider.visible = false;
+    this.roadGroup.add(this.twoWayDivider);
     this.edgeMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
     this.shoulderMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
     this.railMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
@@ -419,13 +432,13 @@ export class Terrain {
       this.water.scale.x = 1400; this.waterU.uHalfW.value = 700;
       this.water.position.y = mode === 'car' ? -0.35 : mode === 'boat' ? 0.35 : 0.25;
     } else if (mode === 'boat') {
-      this.water.scale.x = 128; this.waterU.uHalfW.value = 58; this.water.position.y = 0.35;
+      this.water.scale.x = RIVER_HALF * 2 + 12; this.waterU.uHalfW.value = RIVER_HALF; this.water.position.y = 0.35;
     } else if (mode === 'balloon') {
       this.water.scale.x = 42; this.waterU.uHalfW.value = 17; this.water.position.y = 0.26;
     }
     this._carveRiverbed(mode, waterWorld);
     const showBanks = (mode === 'boat' || mode === 'balloon') && !waterWorld;
-    const shoreX = mode === 'boat' ? 58 : 17;
+    const shoreX = mode === 'boat' ? RIVER_HALF : 17;
     this.banks.forEach((b, idx) => {
       const side = idx === 0 ? -1 : 1;
       b.visible = showBanks;
@@ -442,7 +455,7 @@ export class Terrain {
     const H = GROUND_SIZE / 2;
     let xs, ys;
     if (!waterWorld && mode === 'boat') {
-      xs = [-H, -64, -55, 0, 55, 64, H];
+      xs = [-H, -(RIVER_HALF + 6), -(RIVER_HALF - 3), 0, RIVER_HALF - 3, RIVER_HALF + 6, H];
       ys = [0, 0, -5.5, -6.5, -5.5, 0, 0];
     } else if (!waterWorld && mode === 'balloon') {
       xs = [-H, -22, -14.5, 0, 14.5, 22, H];
@@ -465,6 +478,16 @@ export class Terrain {
     }
     pos.needsUpdate = true; uv.needsUpdate = true;
     this.groundGeo.computeVertexNormals();
+  }
+
+  /** Toggle 2-Way Traffic road markings (double amber centre line + outer lane dashes). */
+  setTwoWay(on) {
+    this.twoWay = !!on;
+    if (this.dashMat) {
+      this.dashMat.map = this.twoWay ? this.dashTexTwo : this.dashTexOne;
+      this.dashMat.needsUpdate = true;
+    }
+    if (this.twoWayDivider) this.twoWayDivider.visible = this.twoWay;
   }
 
   /** Aqueduct centres (z) feed the water cut-out and the valley rows. */
@@ -511,7 +534,9 @@ export class Terrain {
   update(dt, scroll, env, st) {
     const tile16 = scroll * dt / 16;
     this.roadOffset = (this.roadOffset + tile16) % 1;
-    this.roadMat.map.offset.y = this.roadOffset; this.dashMat.map.offset.y = this.roadOffset;
+    this.roadMat.map.offset.y = this.roadOffset;
+    if (this.dashTexOne) this.dashTexOne.offset.y = this.roadOffset;
+    if (this.dashTexTwo) this.dashTexTwo.offset.y = this.roadOffset;
     this.groundMat.map.offset.y = (this.groundMat.map.offset.y + scroll * dt / 70) % 1;
     this.groundMat.color.copy(env.ground);
     this.roadMat.color.copy(env.road); this.dashMat.color.copy(env.line); this.railMat.color.copy(env.rail); this.shoulderMat.color.copy(env.shoulder); this.bankMat.color.copy(env.bank);
@@ -567,7 +592,7 @@ export class Terrain {
     [0, 1].forEach(ci => {
       const R = rngFrom(100 + ci * 7 + type.length), parts = [];
       for (let i = 0; i < per; i++) {
-        const side = R() > 0.5 ? 1 : -1, x = side * (80 + R() * 180), z = -R() * 440 + 6, s = R(), slot = 'm' + ((R() * 3) | 0);
+        const side = R() > 0.5 ? 1 : -1, minSkyX = this.mode === 'boat' ? 148 : 96, x = side * (minSkyX + R() * 180), z = -R() * 440 + 6, s = R(), slot = 'm' + ((R() * 3) | 0);
         const bk = { bk: slot };
         if (type === 'cones' || type === 'peaks') { const h = 30 + R() * 70, r = 18 + R() * 30; parts.push(cone(x, h / 2, z, r, h, 0x888888, { ...bk, seg: 5 + ((R() * 3) | 0) })); if (type === 'peaks' || snowy) parts.push(cone(x, h * 0.82, z, r * 0.36, h * 0.36, 0xf7fbff, { seg: 6 })); }
         else if (type === 'hills' || type === 'dunes') { const w = 40 + R() * 60; parts.push(ball(x, 0, z, 1, 0x888888, { ...bk, sc: [w, type === 'dunes' ? 9 + R() * 7 : 14 + R() * 18, w * 0.7], seg: 9 })); }
@@ -583,7 +608,12 @@ export class Terrain {
   /** Parallax: skyline scrolls at 12% of the world speed. */
   updateSkyline(dt, scroll, env) {
     const sp = scroll * 0.12 * dt;
-    this.skyChunks.forEach(c => { c.z0 += sp; if (c.z0 > 440) c.z0 -= 860; c.group.position.z = c.z0; });
+    const dipY = (this.mode === 'boat' && this.valleyOn && this.aq && (this.aq[0] !== undefined || this.aq[1] !== undefined)) ? -AQ_DEPTH * 0.85 : 0;
+    this.skyChunks.forEach(c => {
+      c.z0 += sp; if (c.z0 > 440) c.z0 -= 860;
+      c.group.position.z = c.z0;
+      c.group.position.y += (dipY - c.group.position.y) * Math.min(1, dt * 3);
+    });
     this.skyMats.forEach((m, i) => m.color.copy(env.mountains[i]));
   }
 

@@ -8,8 +8,8 @@
   /* viewport-ratio & size-aware scaling: adapts cleanly to phones, split panes, laptops, 4K & ultrawide */
   font-size: clamp(10px, min(1.08vw, 1.82vh, calc(0.38vw + 0.52vh + 3.8px)), 17.5px);
   --ff-display: 'Unbounded', 'Chakra Petch', system-ui, sans-serif; --ff-serif: 'Instrument Serif', Georgia, serif;
-  --ff-text: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif; --ff-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
-  --a: #3d8bff; --b: #ffc233; --a-rgb: 61, 139, 255; --b-rgb: 255, 194, 51; --blur-k: 1;
+  --ff-text: 'Barlow', system-ui, ui-sans-serif, sans-serif; --ff-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --a: #3d8bff; --b: #ffc233; --a-rgb: 61, 139, 255; --b-rgb: 255, 194, 51; --blur-k: 0; --ui-contrast: 1;
   --ease: cubic-bezier(.22, 1, .36, 1); --ok: #34e5a0; --warn: #ffc233; --bad: #ff4a5c;
   --bf: blur(calc(26px * var(--blur-k))) saturate(170%);
 }
@@ -119,7 +119,7 @@ html[data-fx="lite"] .panel::after { display: none; }
 .btn.primary:hover { box-shadow: 0 .6rem 2.2rem rgba(var(--a-rgb), .5); } .btn.primary.alt { background: linear-gradient(#0d1017, #151a24) padding-box, linear-gradient(120deg, var(--b), #ff7a1a) border-box; box-shadow: 0 .5rem 1.6rem rgba(var(--b-rgb), .25); }
 .btn.primary.xl { min-height: 3.3rem; padding: .7rem 2.1rem; font-size: 1.02rem; } .btn.ghost { background: var(--glass2); border-color: var(--stroke); color: var(--ink); } .btn.ghost:hover { background: var(--glass3); border-color: var(--stroke2); }
 .btn:active { transform: scale(.97); } .btn:disabled { opacity: .45; pointer-events: none; } .btn.wide-b { width: 100%; justify-content: flex-start; margin-top: .5rem; } .btn.back { align-self: flex-start; } .btn.wide-b.is-active, .btn.ghost.is-active { box-shadow: inset 0 0 0 1px rgba(var(--a-rgb), .75); background: rgba(var(--a-rgb), .14); }
-.btn-s { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .8rem; border-radius: .8rem; background: rgba(10, 12, 18, .6); border: 1px solid var(--stroke2); color: #fff; font-weight: 600; font-size: .78rem; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.btn-s { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .8rem; border-radius: .8rem; background: var(--glass2); border: 1px solid var(--stroke2); color: var(--ink); font-weight: 600; font-size: .78rem; -webkit-backdrop-filter: blur(calc(10px * var(--blur-k))); backdrop-filter: blur(calc(10px * var(--blur-k))); }
 .btn-s:hover, .btn-s.is-active { background: rgba(var(--a-rgb), .35); }
 .riders { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
 .chip-rider { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .8rem .35rem .4rem; border-radius: 99px; background: var(--glass2); border: 1px solid var(--stroke); font-weight: 600; font-size: .82rem; }
@@ -140,7 +140,8 @@ input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; hei
 .garage-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.2rem; flex: 1; min-height: 0; padding: 0 1.9rem; }
 .garage-grid .screen-scroll { padding: .2rem .6rem 1rem 0; } .showroom-col { display: flex; flex-direction: column; gap: .9rem; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .showroom { position: relative; border-radius: 1.5rem; overflow: hidden; border: 1px solid var(--stroke); background: var(--stage-bg, radial-gradient(120% 90% at 50% 100%, #14203a 0%, #070a12 62%)); aspect-ratio: 4 / 3; min-height: 15rem; flex: 0 0 auto; touch-action: none; }
-.showroom-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } .sr-top { position: absolute; top: .7rem; left: .7rem; right: .7rem; display: flex; justify-content: center; z-index: 2; } .sr-top .seg { background: rgba(8, 10, 16, .55); } .sr-top .seg-b { min-height: 2rem; padding: .3rem .6rem; font-size: .74rem; color: #cbd5e6; } .sr-bottom { position: absolute; bottom: .7rem; left: .7rem; display: flex; gap: .5rem; z-index: 2; }
+.showroom-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } .sr-top { position: absolute; top: .7rem; left: .7rem; right: .7rem; display: flex; justify-content: center; z-index: 2; } .sr-top .seg { background: rgba(8, 10, 16, .55); } .sr-top .seg-b { min-height: 2rem; padding: .3rem .6rem; font-size: .74rem; color: #cbd5e6; } .sr-bottom .btn-s { background: rgba(10, 12, 18, .65); color: #fff; }
+.sr-bottom { position: absolute; bottom: .7rem; left: .7rem; display: flex; gap: .5rem; z-index: 2; }
 .specs { padding: .2rem .2rem 0; } .bars { display: grid; gap: .45rem; margin: .8rem 0; } .bars label { display: grid; grid-template-columns: 4.6rem 1fr 5rem; align-items: center; gap: .6rem; font-size: .8rem; font-weight: 600; color: var(--ink2); } .bars em { font-family: var(--ff-mono); font-style: normal; font-size: .75rem; color: var(--ink3); text-align: right; }
 .bar { display: block; height: .42rem; border-radius: 9px; background: var(--glass3); overflow: hidden; } .bar i, .gauge i { display: block; height: 100%; width: 100%; transform-origin: left center; transform: scaleX(var(--k, 0)); background: linear-gradient(90deg, var(--a), var(--b)); border-radius: inherit; transition: transform .6s var(--ease); }
 .perk { display: flex; align-items: center; gap: .5rem; margin-top: .6rem; font-weight: 600; font-size: .86rem; flex-wrap: wrap; } .perk i { color: var(--b); }
@@ -194,7 +195,7 @@ body[data-device="touch"][data-state="PLAYING"] #touch { display: flex; } .tc { 
 
 
 /* =====================================================================
-   VELOZAAR v3.5 ADDITIONS — UNCUT SHOWROOM, SYMMETRICAL SOUND ICON,
+   VELOZAAR — ADDITIONS — UNCUT SHOWROOM, SYMMETRICAL SOUND ICON,
    ODYSSEY PLAYLIST BUILDER, AUTO HIGH-BEAM CHIP & SCREEN RAIN LENS
    ===================================================================== */
 #rain-lens {
@@ -329,7 +330,7 @@ body.is-highbeam .chip.hibeam i {
 
 
 /* =====================================================================
-   VELOZAAR v4 UI SMOOTHNESS & PLAY-FLOW POLISH
+   VELOZAAR — UI SMOOTHNESS & PLAY-FLOW POLISH
    ===================================================================== */
 .panel {
   transition: box-shadow .35s var(--ease), border-color .35s var(--ease);
@@ -364,7 +365,7 @@ body.is-highbeam .chip.hibeam i {
 
 
 /* =====================================================================
-   VELOZAAR v5 — STRICT ZERO-OVERLAP HUD & SCREEN-RATIO ADAPTIVE LAYOUT
+   VELOZAAR — STRICT ZERO-OVERLAP HUD & SCREEN-RATIO ADAPTIVE LAYOUT
    Every HUD region sits in its own CSS Grid cell so panels, chips,
    popups, arsenal, radar, and touch controls NEVER collide at any
    screen size or aspect ratio (ultrawide, 16:9, split-pane, portrait).
@@ -553,7 +554,7 @@ body[data-device="touch"][data-state="PLAYING"] #hud {
   max-height: calc(100dvh - 1.2rem);
 }
 
-/* Split-pane / Medium widths (e.g. VS Code preview, tablets, small laptops):
+/* Split-pane / Medium widths (e.g. split-pane, tablets, compact displays):
    Move .hud-center cleanly onto row 2 below Left & Right so ZERO overlap can ever happen */
 @media (max-width: 1040px) {
   .hud-top {
@@ -662,7 +663,7 @@ body[data-device="touch"][data-state="PLAYING"] #hud {
 
 
 /* =====================================================================
-   VELOZAAR v10 — SEAMLESS INVISIBLE-BORDER GLASS & ZERO-VIBRATION SCROLL
+   VELOZAAR — SEAMLESS INVISIBLE-BORDER GLASS & ZERO-VIBRATION SCROLL
    Unified single-sheet glass panel: zero visible header/footer shading or
    divider lines, while scrolled cards fade smoothly into the invisible
    scroll boundary before reaching the header or footer.
@@ -692,7 +693,7 @@ html[data-theme="light"] .panel-foot {
 }
 
 /* =====================================================================
-   VELOZAAR v14 — ZERO-OVERLAP TOUCH CONTROLS, ARSENAL/RADAR & WORLD CHIPS
+   VELOZAAR — ZERO-OVERLAP TOUCH CONTROLS, ARSENAL/RADAR & WORLD CHIPS
    Guarantees strict vertical & horizontal separation between #hud,
    .hud-world, #popups, .pill.arsenal, #radar, #bezel, and #touch across
    every mobile portrait, mobile landscape, tablet, and desktop ratio.
@@ -856,5 +857,407 @@ body[data-device="touch"][data-state="PLAYING"] #touch {
     display: block !important;
     width: 6.2rem !important;
     height: 3.2rem !important;
+  }
+}
+
+/* =====================================================================
+   VELOZAAR — FEATURE SUITE POLISH, ACCESSIBILITY, HUD/SPEEDO & TOUCH
+   ===================================================================== */
+:root { --hud-scale: 1; --touch-op: 0.9; }
+
+/* HUD Scale Slider */
+#hud .hud-top, #hud .hud-bottom {
+  font-size: calc(1rem * var(--hud-scale, 1));
+}
+
+/* HUD Presets (Minimal / Arcade / Full) */
+body[data-hud-preset="minimal"] .pill.brand,
+body[data-hud-preset="minimal"] .pill.tele .stat:not(.big),
+body[data-hud-preset="minimal"] #radar,
+body[data-hud-preset="minimal"] .pill.arsenal .cap,
+body[data-hud-preset="minimal"] .pill.arsenal .dome { display: none !important; }
+body[data-hud-preset="arcade"] .pill.brand,
+body[data-hud-preset="arcade"] .pill.tele .hide-s { display: none !important; }
+
+/* Custom Dashboard Speedometer Skins */
+body[data-speedo="mono"] .pill.speed { border-radius: .65rem; background: rgba(6,8,12,.82); }
+body[data-speedo="mono"] .pill.speed .num b { letter-spacing: .06em; color: #f8fafc; }
+body[data-speedo="retro"] .pill.speed { border-color: rgba(255,138,31,.65); box-shadow: 0 0 1.4rem rgba(255,138,31,.24); }
+body[data-speedo="retro"] .pill.speed .gauge i { background: repeating-linear-gradient(90deg, #ff8a1f 0 7px, transparent 7px 9px) !important; }
+
+/* Touch Layout Editor Presets + Opacity */
+#touch .tb { opacity: var(--touch-op, 0.9); }
+body[data-touch-layout="left"] #touch .tc-left { grid-column: 3; justify-self: end; }
+body[data-touch-layout="left"] #touch .tc-right { grid-column: 1; justify-self: start; }
+body[data-touch-layout="compact"] { --tb: 3.1rem; --tb-fire: 3.55rem; --tb-s: 2.15rem; }
+body[data-touch-layout="swipe"] #touch .tc-left { opacity: .22; }
+
+/* Accessibility Modes: Colorblind Shapes, High-Contrast HUD, Reduce Motion */
+body.a11y-cb .pips[data-pips="fire"] i { border-radius: 2px; }
+body.a11y-cb .pips[data-pips="horn"] i { border-radius: 0; transform: rotate(45deg); }
+body.a11y-hc .pill, body.a11y-hc .chip, body.a11y-hc .tb {
+  background: #06080d !important;
+  border: 2px solid #ffffff !important;
+  color: #ffffff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body.a11y-calm #fx-flash, body.a11y-calm #fx-speed, body.a11y-calm #vz-chroma { display: none !important; }
+
+/* Biome Entry Minimalist Title Card */
+.vz-biome-card {
+  position: fixed;
+  top: 5.8rem;
+  left: 50%;
+  transform: translate(-50%, -14px) scale(.95);
+  z-index: 38;
+  pointer-events: none;
+  opacity: 0;
+  padding: .55rem 1.3rem;
+  border-radius: 99px;
+  background: rgba(8, 10, 18, .74);
+  border: 1px solid rgba(var(--a-rgb), .55);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  text-align: center;
+  transition: opacity .45s var(--ease), transform .45s var(--ease);
+}
+.vz-biome-card.is-show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.vz-biome-card small { display: block; font-size: .62rem; letter-spacing: .2em; color: var(--b); text-transform: uppercase; }
+.vz-biome-card b { font-family: var(--ff-display); font-size: 1rem; color: #fff; }
+
+/* Chromatic Nitro Edge Fringe */
+#vz-chroma {
+  position: fixed; inset: 0; z-index: 24; pointer-events: none; opacity: 0;
+  transition: opacity .35s ease;
+  box-shadow: inset 18px 0 38px rgba(61,139,255,.26), inset -18px 0 38px rgba(255,90,60,.26);
+}
+
+/* Optional Cockpit Canopy Frame Struts */
+#vz-canopy {
+  position: fixed; inset: 0; z-index: 23; pointer-events: none; display: none;
+  background:
+    linear-gradient(122deg, rgba(8,10,16,.88) 0 4.2%, transparent 4.5%),
+    linear-gradient(238deg, rgba(8,10,16,.88) 0 4.2%, transparent 4.5%),
+    linear-gradient(180deg, rgba(8,10,16,.72) 0 1.4%, transparent 2.2%);
+}
+body.canopy-on[data-state="PLAYING"] #vz-canopy { display: block; }
+
+/* Low-Battery Dim Mode */
+body.low-battery #fx-speed, body.low-battery #fx-ascend { opacity: 0 !important; }
+
+/* =====================================================================
+   VELOZAAR — 100% FULL-SCREEN FIT HUD, EVEN ICON GAPS, CONTRAST & SETTINGS
+   ===================================================================== */
+#game-canvas, #hud, .panel {
+  filter: contrast(var(--ui-contrast, 1));
+}
+.ph-tools {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-shrink: 0;
+}
+.settings-btn {
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: .95rem;
+  background: var(--glass2);
+  border: 1px solid var(--stroke);
+  color: var(--ink);
+  transition: background .2s, border-color .2s, transform .2s var(--ease);
+}
+.settings-btn:hover {
+  background: var(--glass3);
+  border-color: var(--stroke2);
+  color: var(--a);
+}
+.rng b.mono {
+  float: right;
+  color: var(--a);
+  font-size: .82rem;
+}
+/* 100% HUD Fits Entire Screen: never exclude or cut off any stat, chip, icon, or radar */
+.hide-s { display: flex !important; }
+.pill.ctrl .ib.hide-s { display: inline-grid !important; }
+.hud-world .chip.hide-s { display: inline-flex !important; }
+.hud-world {
+  display: flex !important;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(.32rem, .65vw, .48rem) !important;
+}
+#radar { display: block !important; }
+/* Uniform average gap between every two icons across HUD & touch */
+.pill.ctrl {
+  display: flex !important;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: clamp(.34rem, .65vw, .5rem) !important;
+  padding: clamp(.28rem, .55vw, .42rem) !important;
+}
+.pill.ctrl .ib {
+  width: clamp(1.95rem, 3.6vw, 2.38rem);
+  height: clamp(1.95rem, 3.6vw, 2.38rem);
+  font-size: clamp(.78rem, 1.45vw, .95rem);
+  flex-shrink: 0;
+}
+.pill.tele {
+  gap: clamp(.28rem, .55vw, .42rem) clamp(.55rem, 1.05vw, .95rem) !important;
+  padding: clamp(.42rem, .8vw, .62rem) clamp(.62rem, 1.1vw, .92rem) !important;
+}
+.pill.tele .stat { min-width: clamp(2.5rem, 4.5vw, 3.2rem); }
+.pill.tele .stat small { font-size: clamp(.54rem, .95vw, .64rem); }
+.pill.tele .stat b { font-size: clamp(.78rem, 1.4vw, .98rem); }
+.pill.tele .stat.big b { font-size: clamp(1.1rem, 2.1vw, 1.48rem); }
+.pill.speed {
+  min-width: clamp(8.2rem, 13vw, 11.8rem) !important;
+  padding: clamp(.42rem, .8vw, .62rem) clamp(.65rem, 1.1vw, .92rem) !important;
+}
+.pill.speed .num b { font-size: clamp(1.45rem, 2.8vw, 2.15rem) !important; }
+.pill.arsenal {
+  gap: clamp(.32rem, .7vw, .62rem) clamp(.55rem, 1.1vw, .92rem) !important;
+  padding: clamp(.38rem, .75vw, .55rem) clamp(.58rem, 1.1vw, .92rem) !important;
+  max-width: calc(100% - clamp(6.6rem, 11.8vw, 9.8rem)) !important;
+}
+.pips { gap: clamp(.22rem, .45vw, .34rem) !important; }
+#radar {
+  width: clamp(5.8rem, 10.5vw, 9.2rem) !important;
+  height: clamp(3.1rem, 5.6vw, 4.7rem) !important;
+}
+#hud {
+  padding:
+    max(.55rem, env(safe-area-inset-top))
+    max(.65rem, env(safe-area-inset-right))
+    max(.85rem, env(safe-area-inset-bottom))
+    max(.65rem, env(safe-area-inset-left)) !important;
+}
+.hud-top { gap: clamp(.35rem, .85vw, .8rem) !important; }
+.hud-left, .hud-right { gap: clamp(.35rem, .7vw, .52rem) !important; }
+.hud-bottom { gap: clamp(.4rem, .9vw, .8rem) !important; }
+.tc { gap: clamp(.46rem, 1.35vw, .72rem) !important; }
+.tc-mid { gap: clamp(.36rem, 1.15vw, .56rem) !important; }
+.pill .x { top: .18rem; right: .18rem; }
+
+/* =====================================================================
+   VELOZAAR — ZERO-CUTOFF CONTAINMENT, SLIDERS, SWATCHES, LARGE HUD,
+   GAMER IDENTITY & OBSIDIAN COMPARISON STUDIO
+   ===================================================================== */
+.stack,
+.stack > section,
+.garage-grid,
+.garage-grid > *,
+.panel.drawer,
+.panel-body,
+.screen-scroll,
+.grid,
+.two-col,
+.row,
+.seg,
+.slots-p {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Clean top scroll clearance so topmost headings are 100% written immediately */
+.screen-scroll {
+  padding: 1.15rem 1.75rem 1.85rem;
+}
+.garage-grid .screen-scroll {
+  padding: 1.15rem 1rem 1.65rem .75rem;
+}
+
+/* Balanced swatch padding so active black swatch ring never clips */
+.swatches,
+.dots {
+  padding: .35rem .4rem;
+  gap: .55rem;
+  max-width: 100%;
+}
+.seg,
+.slots-p {
+  flex-wrap: wrap;
+}
+.slots-p .slot-b {
+  min-width: 6.4rem;
+}
+
+/* Flex slider headers with inset tracks (no clipping on 120% labels or thumbs) */
+.rng,
+.tune label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .22rem .6rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.rng b.mono {
+  float: none;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.rng input[type=range],
+.tune label input[type=range] {
+  flex: 1 0 100%;
+  width: calc(100% - 16px);
+  max-width: calc(100% - 16px);
+  margin: .48rem 8px .35rem;
+}
+
+/* Clamp large HUD scales (80%-120%) strictly inside viewport */
+#hud {
+  --hud-scale-c: clamp(0.8, var(--hud-scale, 1), 1.2);
+}
+#hud .hud-top,
+#hud .hud-bottom {
+  font-size: clamp(0.76rem, calc(0.95rem * var(--hud-scale-c)), 1.12rem);
+  max-width: 100%;
+}
+#hud .hud-left,
+#hud .hud-right,
+#hud .hud-center,
+#hud .pill {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Gamer Identity controls */
+.gamer-row {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  max-width: 100%;
+}
+.gamer-row .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.gamer-row .btn {
+  flex-shrink: 0;
+  min-height: 2.55rem;
+  padding: .45rem .9rem;
+}
+.gamer-status {
+  display: block;
+  margin-top: .38rem;
+  font-size: .78rem;
+  font-weight: 600;
+}
+.gamer-status.is-ok { color: var(--ok); }
+.gamer-status.is-err { color: var(--bad); }
+
+/* Obsidian-Glass Side-by-Side Vehicle Comparison Studio */
+.cmp-studio {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.cmp-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+.cmp-picker-col {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  min-width: 0;
+}
+.cmp-lbl {
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.cmp-pills .seg-b {
+  min-height: 2.05rem;
+  padding: .3rem .55rem;
+  font-size: .76rem;
+}
+.cmp-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+.cmp-card {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  padding: .85rem;
+  border-radius: 1.2rem;
+  background: var(--glass2);
+  border: 1px solid var(--stroke);
+  min-width: 0;
+}
+.cmp-card.is-eq {
+  border-color: rgba(var(--a-rgb), .7);
+  box-shadow: inset 0 0 0 1px rgba(var(--a-rgb), .25);
+}
+.cmp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .5rem;
+}
+.cmp-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: .12rem;
+  min-width: 0;
+}
+.cmp-head i { color: var(--a); font-size: 1rem; margin-bottom: .1rem; }
+.cmp-head b { font-size: .92rem; line-height: 1.15; }
+.cmp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: .42rem;
+}
+.cmp-bar-row {
+  display: grid;
+  grid-template-columns: 3.9rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .42rem;
+  font-size: .75rem;
+}
+.cmp-bar-row > span:first-child { color: var(--ink2); font-weight: 600; }
+.cmp-bar-row b { font-family: var(--ff-mono); font-size: .72rem; color: var(--ink); white-space: nowrap; }
+.cmp-delta {
+  font-family: var(--ff-mono);
+  font-size: .68rem;
+  font-weight: 700;
+  padding: .1rem .38rem;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.cmp-delta.win { background: rgba(52, 229, 160, .16); color: var(--ok); }
+.cmp-delta.lose { background: var(--glass3); color: var(--ink3); }
+.cmp-delta.tie { background: var(--glass2); color: var(--ink3); }
+.cmp-perk {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .78rem;
+  color: var(--ink2);
+  padding: .35rem .55rem;
+  border-radius: .75rem;
+  background: rgba(var(--b-rgb), .08);
+  border: 1px solid rgba(var(--b-rgb), .25);
+}
+.cmp-perk i { color: var(--b); flex-shrink: 0; }
+.cmp-equip {
+  width: 100%;
+  min-height: 2.35rem;
+  font-size: .82rem;
+  margin-top: auto;
+}
+@media (max-width: 720px) {
+  .cmp-pickers,
+  .cmp-cards {
+    grid-template-columns: 1fr;
   }
 }

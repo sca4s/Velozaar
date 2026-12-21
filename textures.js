@@ -95,6 +95,13 @@ export function roadDashes(w = 512, h = 256) {
   [0.25, 0.5, 0.75].forEach(u => x.fillRect(u * w - 3, h * 0.08, 6, h * 0.425));
   return c;
 }
+/** 2-Way Traffic road dashes: dashed dividers at u = .25 & .75 (centre u = .5 carries solid double divider). */
+export function roadDashesTwoWay(w = 512, h = 256) {
+  const c = mk(w, h), x = c.getContext('2d');
+  x.fillStyle = '#fff';
+  [0.25, 0.75].forEach(u => x.fillRect(u * w - 3, h * 0.08, 6, h * 0.425));
+  return c;
+}
 /** Solid edge lines. */
 export function roadEdges(w = 128, h = 8) {
   const c = mk(w, h), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); return c;

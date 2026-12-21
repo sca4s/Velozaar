@@ -168,7 +168,7 @@ export class Arsenal {
     const g = this.g; if (this.cap < 100) { this._deny(); g.ui.popup && g.ui.popup('NOVA NEEDS A FULL CAPACITOR', 'warn'); return; }
     this.cap = 0; let n = 0; g.obstacles.list.forEach(o => { if (!o.dead && Math.abs(o.z) < 52) { g.damageObstacle(o, 99, 'nova'); n++; } });
     this.ring(g.px, 0.4, 0, 0xffd45a, 52, 0.7); this.ring(g.px, 0.4, 0, 0xffffff, 38, 0.5); g.particles.burst(g.px, g.modeCfg.hitY + g.py, 0, 40, [0xffd45a, 0xffffff, 0x39d7ff], 24, 0.5, 1.0, 6, true);
-    g.shake(0.8); g.flash && g.ui.flash('boost'); g.audio.playVoxelExplosion(true); g.addScore(n * 40); g.ui.popup && g.ui.popup(n ? 'NOVA  ×' + n : 'NOVA', 'gold'); g.hitStop(0.06);
+    g.shake(0.8); g.ui && g.ui.flash && g.ui.flash('boost'); g.audio.playVoxelExplosion(true); g.addScore(n * 40); g.ui.popup && g.ui.popup(n ? 'NOVA  ×' + n : 'NOVA', 'gold'); g.hitStop(0.06);
   }
 
   /* ---------------------------- horn ---------------------------- */

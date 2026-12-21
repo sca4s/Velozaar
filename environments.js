@@ -65,7 +65,7 @@ export class World {
   /* ============================ resources ============================ */
   _tex(name) {
     const M = {
-      asphalt: [() => TX.roadAsphalt(), { repeat: 1, aniso: 8 }], dashes: [() => TX.roadDashes(), { repeat: 1, aniso: 8 }], groundNoise: [() => TX.groundNoise(), { repeat: 1, aniso: 4 }], riverBank: [() => TX.riverBank(), { repeat: 1, aniso: 4 }],
+      asphalt: [() => TX.roadAsphalt(), { repeat: 1, aniso: 8 }], dashes: [() => TX.roadDashes(), { repeat: 1, aniso: 8 }], dashesTwoWay: [() => TX.roadDashesTwoWay(), { repeat: 1, aniso: 8 }], groundNoise: [() => TX.groundNoise(), { repeat: 1, aniso: 4 }], riverBank: [() => TX.riverBank(), { repeat: 1, aniso: 4 }],
       synthGrid: [() => TX.synthGrid(), { repeat: 1 }], deckPanels: [() => TX.deckPanels(), { repeat: 1 }], cobbles: [() => TX.cobbles(), { repeat: 1 }],
       glow: [() => TX.glowSprite()], sunDisc: [() => TX.sunDisc()], moonDisc: [() => TX.moonDisc(256, this.moonPhase)],
       dot: [() => TX.particle('dot')], petal: [() => TX.particle('petal')], springLeaf: [() => TX.particle('springLeaf')], flake: [() => TX.particle('flake')], leaf: [() => TX.particle('leaf')], sand: [() => TX.particle('sand')], heatMote: [() => TX.particle('heatMote')], bubble: [() => TX.particle('bubble')], spark: [() => TX.particle('spark')],
@@ -122,6 +122,7 @@ export class World {
   setTimeMode(m) { this.climate.setTimeMode(m); }
   setSeasonMode(m) { this.climate.setSeasonMode(m); }
   setCameraMode(id) { this.cameraMode = id; }
+  setTwoWay(on) { this.twoWay = !!on; this.terrain && this.terrain.setTwoWay && this.terrain.setTwoWay(this.twoWay); }
   setRand(fn) { this.rand = fn || Math.random; }
 
   setMode(mode) {
@@ -174,7 +175,7 @@ export class World {
   }
 
   /* ============================ scatter: props ============================ */
-  _bands() { const boat = this.mode === 'boat'; return boat ? { near: [64, 92], mid: [92, 150], far: [150, 250] } : { near: [28, 56], mid: [56, 112], far: [112, 230] }; }
+  _bands() { const boat = this.mode === 'boat'; return boat ? { near: [82, 112], mid: [112, 168], far: [168, 260] } : { near: [28, 56], mid: [56, 112], far: [112, 230] }; }
   _acquire(type, variant) {
     const key = type + variant, pl = this.pool[key];
     if (pl && pl.length) return pl.pop();
@@ -201,7 +202,10 @@ export class World {
   _spawnProp(p, initial) {
     if (p.obj) this._release(p.obj);
     const type = this._pickType(this.spawnBiome), meta = PROP_META[type] || { z: 'near', s: [1, 1.4], r: 3 }, b = this._bands()[meta.z] || this._bands().near;
-    p.type = type; p.x = (this.rand() > 0.5 ? 1 : -1) * (b[0] + this.rand() * (b[1] - b[0])); p.s = meta.s[0] + this.rand() * (meta.s[1] - meta.s[0]); p.meta = meta;
+    p.type = type; p.s = meta.s[0] + this.rand() * (meta.s[1] - meta.s[0]); p.meta = meta;
+    const minBoatX = this.mode === 'boat' ? 76 + (meta.r || 3) * p.s : 0;
+    const lo = Math.max(b[0], minBoatX), hi = Math.max(b[1], lo + 24);
+    p.x = (this.rand() > 0.5 ? 1 : -1) * (lo + this.rand() * (hi - lo));
     p.obj = this._acquire(type, (this.rand() * 3) | 0); p.obj.userData.ig = 1; p.obj.rotation.y = this.rand() * 6.283;
     if (EDGE_TYPES.includes(type)) { /* never */ }
     this.worldGroup.add(p.obj); p.grow = initial ? 1 : 1;
@@ -225,7 +229,7 @@ export class World {
     if (!list || !list.length || !this.perf.landmarks) return;
     const type = list[(this.rand() * list.length) | 0]; if (!this.lib.has(type)) return;
     const meta = PROP_META[type], boat = this.mode === 'boat', side = this.rand() > 0.5 ? 1 : -1;
-    const xr = type === 'streamBend' ? 34 : boat ? 34 + meta.r * 0.55 + this.rand() * 22 : meta.r + 36 + this.rand() * 44;
+    const xr = type === 'streamBend' ? (boat ? 96 : 34) : boat ? Math.max(92, 76 + meta.r * 1.15) + this.rand() * 32 : meta.r + 36 + this.rand() * 44;
     const obj = this._acquire(type, 0); obj.userData.ig = 1; const s = meta.s[0] + this.rand() * (meta.s[1] - meta.s[0]);
     const m = { obj, type, x: side * xr, z: -420 - meta.r, s, r: meta.r * s }; obj.scale.setScalar(s); obj.rotation.y = type === 'roseWall' ? (side > 0 ? Math.PI : 0) : this.rand() * 0.6 - 0.3;
     if (type === 'roseWall' || type === 'turntable') obj.rotation.y = side > 0 ? Math.PI : 0;
@@ -245,8 +249,8 @@ export class World {
   }
   _spawnStruct(type, opts = {}) {
     const b = this.spawnBiome, style = opts.style || this._structStyle(type, b), boat = this.mode === 'boat';
-    const sopt = { span: boat ? (type === 'bridge' ? 62 : 44) : 31, snow: !!(b.key === 'alpine' || b.key === 'snow' || this.n.snowCover > 0.4) };
-    if (type === 'rockTunnel' || type === 'crystalGrotto' || type === 'cavern') sopt.span = boat ? 44 : 27;
+    const sopt = { span: boat ? (type === 'bridge' ? 62 : 60) : 31, snow: !!(b.key === 'alpine' || b.key === 'snow' || this.n.snowCover > 0.4) };
+    if (type === 'rockTunnel' || type === 'crystalGrotto' || type === 'cavern') sopt.span = boat ? 60 : 27;
     const key = `${type}:${style}:${sopt.span}:${sopt.snow ? 1 : 0}`; let e = this.structCache.get(key);
     if (!e) { const out = structureParts(type, style, sopt); e = { key, bundle: buildBundle(out.parts), out }; this.structCache.set(key, e); }
     const g = groupFromBundle(e.bundle, this.mats, {}); const meta = STRUCT_META[type];
@@ -329,7 +333,7 @@ export class World {
       const gk = p.grow * p.grow * (3 - 2 * p.grow);
       o.scale.setScalar(Math.max(0.001, p.s * gk));
       o.position.set(p.x, valley ? this.terrain.groundHeight(p.z) : 0, p.z);
-      let vis = true; for (let i = 0; i < blockers.length; i++) { const s = blockers[i], hw = s.meta.len / 2 + (p.meta ? p.meta.r : 4); if (Math.abs(p.z - s.z) < hw && Math.abs(p.x) < s.meta.halfW + 6) { vis = false; break; } }
+      let vis = true; for (let i = 0; i < blockers.length; i++) { const s = blockers[i], hw = s.meta.len / 2 + (p.meta ? p.meta.r : 4) + (s.meta.valley ? 24 : 0); if (Math.abs(p.z - s.z) < hw && Math.abs(p.x) < s.meta.halfW + 18) { vis = false; break; } }
       o.visible = vis;
       if (vis && p.z > -150) { if (IGNITE.has(p.type)) o.userData.ig = smooth(-100, -48, p.z) * (1 + this.flare * 0.8); const A = o.userData.anims; if (A && A.length) animateProp(o, T, dt); }
     }
@@ -338,11 +342,18 @@ export class World {
     this.markDist += scroll * dt;
     if (this.markDist >= this.nextMark && this.marks.length < this.perf.landmarks) { this._spawnMark(); this.markDist = 0; this.nextMark = 340 + this.rand() * 360; }
     const valley = this.mode === 'boat' && this.terrain.valleyOn;
+    const aqList = this.structs.filter(s => s.meta.valley || s.type === 'aqueduct');
     for (let i = this.marks.length - 1; i >= 0; i--) {
       const m = this.marks[i]; m.z += scroll * dt;
       if (m.z - m.r > 70) { this._releaseMark(m); this.marks.splice(i, 1); continue; }
+      let blocked = false;
+      for (let j = 0; j < aqList.length; j++) {
+        const s = aqList[j];
+        if (Math.abs(m.z - s.z) < s.meta.len * 0.5 + m.r + 30 && Math.abs(m.x) < 132 + m.r) { blocked = true; break; }
+      }
+      m.obj.visible = !blocked;
       m.obj.position.set(m.x, valley ? this.terrain.groundHeight(m.z) : 0, m.z);
-      if (m.z > -170) animateProp(m.obj, this.time, dt);
+      if (!blocked && m.z > -170) animateProp(m.obj, this.time, dt);
     }
   }
   _updateStructs(dt, scroll) {

@@ -31,11 +31,28 @@ export const quad  = (a, b, c2, d, c, o) => ({ k: 'quad', q: [a, b, c2, d], c, .
 export const sweep = (secs, c, o) => ({ k: 'sweep', secs, c, ...o });
 function sweepGeometry(p) {
   const M = p.m || 16, S = p.secs, pos = [], idx = [];
+  const dx = p.dx || 0, dy = p.dy || 0;
   S.forEach(([z, hw, y0, y1, n]) => {
     const yc = (y0 + y1) / 2, h = (y1 - y0) / 2, ex = 2 / (n || 3);
-    for (let j = 0; j <= M; j++) { const t = j / M * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); pos.push((p.dx || 0) + hw * Math.sign(c) * Math.pow(Math.abs(c), ex), (p.dy || 0) + yc + h * Math.sign(s) * Math.pow(Math.abs(s), ex), z); }
+    for (let j = 0; j <= M; j++) {
+      const t = j / M * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+      pos.push(dx + hw * Math.sign(c) * Math.pow(Math.abs(c), ex), dy + yc + h * Math.sign(s) * Math.pow(Math.abs(s), ex), z);
+    }
   });
-  for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + 1, c2 = a + (M + 1), d = c2 + 1; idx.push(a, b, c2, b, d, c2); }
+  for (let i = 0; i < S.length - 1; i++) {
+    for (let j = 0; j < M; j++) {
+      const a = i * (M + 1) + j, b = a + 1, c2 = a + (M + 1), d = c2 + 1;
+      idx.push(a, b, c2, b, d, c2);
+    }
+  }
+  if (S.length >= 2) {
+    const f0 = S[0], fcIdx = pos.length / 3;
+    pos.push(dx, dy + (f0[2] + f0[3]) / 2, f0[0]);
+    for (let j = 0; j < M; j++) idx.push(fcIdx, j + 1, j);
+    const b0 = S[S.length - 1], bBase = (S.length - 1) * (M + 1), bcIdx = pos.length / 3;
+    pos.push(dx, dy + (b0[2] + b0[3]) / 2, b0[0]);
+    for (let j = 0; j < M; j++) idx.push(bcIdx, bBase + j, bBase + j + 1);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g;

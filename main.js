@@ -9,6 +9,7 @@ import { UI } from './ui.js';
 import { initFX } from './cursor-and-fx.js';
 import { Game } from './game-engine.js';
 import { Showroom } from './showroom.js';
+import { attachFeatures } from './features/index.js';
 
 function showFatal(msg) { window.__velozaarBooted && window.__velozaarBooted(); const f = document.getElementById('fatal'); if (f) { f.hidden = false; const m = f.querySelector('[data-bind-msg]'); if (m) m.textContent = msg; } const s = document.getElementById('splash'); if (s) s.remove(); }
 
@@ -23,6 +24,7 @@ async function boot() {
   try { game = new Game({ canvas: document.getElementById('game-canvas'), ui, audio }); }
   catch (e) { console.error(e); showFatal(String(e && e.message || e)); return; }
   ui.attach(game); game.showroom = new Showroom(game, document.getElementById('showroom'));
+  attachFeatures(game);
 
   // original public API names, kept as aliases so nothing that called window.gameApp breaks
   Object.assign(game, {

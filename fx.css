@@ -22,13 +22,35 @@ html.cursor-fx body[data-state="PLAYING"], html.cursor-fx body[data-state="PLAYI
 #veil { position: fixed; inset: 0; z-index: 90; pointer-events: none; visibility: hidden; } #veil.on { visibility: visible; } #veil canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .veil-blur { position: absolute; inset: 0; opacity: 0; -webkit-backdrop-filter: blur(22px) saturate(130%) brightness(.86); backdrop-filter: blur(22px) saturate(130%) brightness(.86); will-change: opacity; }
 html[data-fx="lite"] .veil-blur { -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* theme change: the new theme spreads from the top-left corner to the bottom-right with blurred edges */
+/* theme change: true 135deg diagonal feathered gradient mask from top-left + optical backdrop-blur frontier */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-old(root) { z-index: 1; }
-::view-transition-new(root) { z-index: 2;
-  -webkit-mask-image: radial-gradient(circle at 0 0, #000 52%, transparent 100%), radial-gradient(circle at 7% 0, #000 52%, transparent 100%), radial-gradient(circle at 0 10%, #000 52%, transparent 100%);
-  mask-image: radial-gradient(circle at 0 0, #000 52%, transparent 100%), radial-gradient(circle at 7% 0, #000 52%, transparent 100%), radial-gradient(circle at 0 10%, #000 52%, transparent 100%);
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: 0 0; mask-position: 0 0; -webkit-mask-size: 0% 0%, 0% 0%, 0% 0%; mask-size: 0% 0%, 0% 0%, 0% 0%; }
+::view-transition-new(root) {
+  z-index: 2;
+  -webkit-mask-image: linear-gradient(135deg, #000 0%, #000 40%, transparent 54%, transparent 100%);
+  mask-image: linear-gradient(135deg, #000 0%, #000 40%, transparent 54%, transparent 100%);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-size: 280% 280%; mask-size: 280% 280%;
+  -webkit-mask-position: 100% 100%; mask-position: 100% 100%;
+}
+#theme-blur-front {
+  position: fixed;
+  inset: 0;
+  z-index: 99995;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(145%);
+  background: linear-gradient(135deg, transparent 36%, rgba(255, 255, 255, .10) 47%, transparent 58%);
+  -webkit-mask-image: linear-gradient(135deg, transparent 0%, transparent 37%, #000 45%, #000 49%, transparent 57%, transparent 100%);
+  mask-image: linear-gradient(135deg, transparent 0%, transparent 37%, #000 45%, #000 49%, transparent 57%, transparent 100%);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-size: 280% 280%; mask-size: 280% 280%;
+  -webkit-mask-position: 100% 100%; mask-position: 100% 100%;
+  will-change: mask-position, opacity;
+}
+#theme-blur-front.is-on { visibility: visible; opacity: 1; }
 
 /* ---------- self-writing text (zero letter vibration, rock-steady typography) ---------- */
 [data-write] .w { display: inline-block; white-space: nowrap; }

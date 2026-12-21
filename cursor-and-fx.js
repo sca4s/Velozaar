@@ -19,7 +19,7 @@ const REDUCED = () => { try { return matchMedia('(prefers-reduced-motion: reduce
 /* ============================================================== */
 /*  VEIL                                                           */
 /* ============================================================== */
-export class Veil {
+class Veil {
   constructor(root) {
     this.root = root; this.canvas = root.querySelector('canvas'); this.blur = root.querySelector('.veil-blur'); this.ctx = this.canvas.getContext('2d'); this.on = false; this.raf = 0; this.rgb = '5,7,11';
     this.resize(); window.addEventListener('resize', () => this.resize());
@@ -76,7 +76,7 @@ export class Veil {
 /* ============================================================== */
 /*  CURSOR + TORCH AURA                                            */
 /* ============================================================== */
-export class Cursor {
+class Cursor {
   constructor(el, aura, getAccent) {
     this.el = el; this.aura = aura; this.ac = aura.getContext('2d'); this.getAccent = getAccent; this.x = innerWidth / 2; this.y = innerHeight / 2; this.tx = this.x; this.ty = this.y; this.angle = -2.3; this.speed = 0; this.idle = 0; this.heading = -2.3;
     this.trail = []; this.sparks = []; this.ripples = []; this.variant = 'vernier'; this.hover = null; this.down = false; this.running = false; this.touch = false; this.visible = false; this.on = false; this.hl = { x: 0, y: 0, w: 0, h: 0, a: 0 }; this.hide = false; this.last = performance.now(); this.spin = 0;
@@ -250,62 +250,137 @@ export class Cursor {
 }
 
 /* ============================================================== */
-/*  TILT — cards sway away from where you rest on them             */
+/*  TILT — smooth gravity dip where the pointer rests (0 vibration)*/
 /* ============================================================== */
-export class Tilt {
-  constructor() {}
+class Tilt {
+  constructor(isOn) {
+    this.isOn = isOn;
+    this.map = new Map();
+    this.running = false;
+    this.cur = null;
+    this.last = performance.now();
+    const resolveEl = (target) => {
+      if (!target || !target.closest) return null;
+      return target.closest('[data-tilt="card"]') || target.closest('[data-tilt="panel"]');
+    };
+    const mv = (x, y, target) => {
+      if (!this.isOn() || REDUCED() || document.body.dataset.state === 'PLAYING') {
+        if (this.cur) { this._rest(this.cur); this.cur = null; }
+        return;
+      }
+      const el = resolveEl(target);
+      if (el !== this.cur) {
+        if (this.cur) this._rest(this.cur);
+        this.cur = el;
+        if (el) this._snapshotRect(el);
+      }
+      if (el) this._aim(el, x, y);
+    };
+    window.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') mv(e.clientX, e.clientY, e.target); }, { passive: true });
+    window.addEventListener('scroll', () => { if (this.cur) this._snapshotRect(this.cur); }, { passive: true, capture: true });
+    window.addEventListener('resize', () => { this.map.forEach((s, el) => this._snapshotRect(el)); }, { passive: true });
+    document.addEventListener('pointerleave', () => { if (this.cur) { this._rest(this.cur); this.cur = null; } });
+  }
+  _st(el) {
+    let s = this.map.get(el);
+    if (!s) {
+      const isPanel = el.dataset.tilt === 'panel';
+      s = { rx: 0, ry: 0, z: 0, tx: 0, ty: 0, tz: 0, k: isPanel ? 2.6 : 6.0, depth: isPanel ? 12 : 8, persp: isPanel ? 1600 : 750, rect: null };
+      this.map.set(el, s);
+    }
+    return s;
+  }
+  _snapshotRect(el) {
+    const s = this._st(el);
+    const ref = (el.dataset.tilt === 'panel' && el.parentElement && el.parentElement.classList.contains('tilt-wrap')) ? el.parentElement : el;
+    const prev = ref === el ? el.style.transform : null;
+    if (prev) el.style.transform = '';
+    const r = ref.getBoundingClientRect();
+    if (prev) el.style.transform = prev;
+    if (r.width >= 4 && r.height >= 4) s.rect = { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+  _aim(el, x, y) {
+    const s = this._st(el);
+    if (!s.rect) this._snapshotRect(el);
+    const r = s.rect;
+    if (!r || r.width < 4) return;
+    const nx = clamp((x - r.left) / r.width * 2 - 1, -1, 1);
+    const ny = clamp((y - r.top) / r.height * 2 - 1, -1, 1);
+    const curve = v => Math.sign(v) * Math.pow(Math.abs(v), 1.35);
+    const edge = Math.min(1, Math.hypot(nx, ny));
+    s.ty = curve(nx) * s.k;
+    s.tx = -curve(ny) * s.k;
+    s.tz = -s.depth * (edge * edge);
+    el.style.setProperty('--mx', ((nx * 0.5 + 0.5) * 100).toFixed(0) + '%');
+    el.style.setProperty('--my', ((ny * 0.5 + 0.5) * 100).toFixed(0) + '%');
+    this._kick();
+  }
+  _rest(el) { const s = this._st(el); s.tx = 0; s.ty = 0; s.tz = 0; this._kick(); }
+  _kick() { if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(t => this._loop(t)); } }
+  _loop(now) {
+    const dt = Math.min(0.04, (now - this.last) / 1000); this.last = now;
+    const alpha = 1 - Math.exp(-11 * dt);
+    let any = false;
+    this.map.forEach((s, el) => {
+      if (!el.isConnected) { this.map.delete(el); return; }
+      s.rx += (s.tx - s.rx) * alpha;
+      s.ry += (s.ty - s.ry) * alpha;
+      s.z  += (s.tz - s.z)  * alpha;
+      const done = Math.abs(s.rx - s.tx) < 0.015 && Math.abs(s.ry - s.ty) < 0.015 && Math.abs(s.z - s.tz) < 0.05;
+      if (done) {
+        s.rx = s.tx; s.ry = s.ty; s.z = s.tz;
+        if (s.tx === 0 && s.ty === 0 && s.tz === 0) { el.style.transform = ''; this.map.delete(el); return; }
+      } else { any = true; }
+      el.style.transform = `perspective(${s.persp}px) rotateX(${s.rx.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg) translateZ(${s.z.toFixed(1)}px)`;
+    });
+    if (any) requestAnimationFrame(t => this._loop(t)); else this.running = false;
+  }
 }
 
 /* ============================================================== */
-/*  SCROLL FX                                                      */
+/*  SCROLL FX — smooth bi-directional reveal & collapse            */
 /* ============================================================== */
-export class ScrollFX {
-  constructor(text) {
-    this.text = text; this.io = null; this.scrolls = new Set();
-    if ('IntersectionObserver' in window) this.io = new IntersectionObserver(es => this._io(es), { root: null, threshold: [0, 0.08, 0.25] });
-  }
-  /** call when a screen becomes visible */
+class ScrollFX {
+  constructor(text) { this.text = text; }
   attach(screen) {
     const sc = screen.querySelector('.screen-scroll'); if (!sc) return; sc.__scrollFx = true;
-    if (this.io) {
-      if (!sc.__io) {
-        sc.__io = new IntersectionObserver(es => this._io(es), { root: sc, threshold: [0, 0.06, 0.2], rootMargin: '40px 0px 40px 0px' });
-        sc.querySelectorAll('[data-reveal]').forEach(el => { el.classList.add('rv', 'rv-below'); sc.__io.observe(el); });
-      }
-      // Immediately reveal anything already visible in the viewport on screen enter
+    const syncReveal = () => {
       const sr = sc.getBoundingClientRect();
+      if (sr.height < 20) return;
       sc.querySelectorAll('[data-reveal]').forEach(el => {
+        el.classList.add('rv');
         const r = el.getBoundingClientRect();
-        if (r.top < sr.bottom + 40 && r.bottom > sr.top - 40) {
-          el.classList.remove('rv-below', 'rv-above');
-          el.classList.add('rv-in');
-        }
+        const inView = r.top < sr.bottom - 10 && r.bottom > sr.top + 10;
+        if (inView) { el.classList.remove('rv-below', 'rv-above'); el.classList.add('rv-in'); }
+        else if (r.bottom <= sr.top + 10) { el.classList.remove('rv-in', 'rv-below'); el.classList.add('rv-above'); }
+        else { el.classList.remove('rv-in', 'rv-above'); el.classList.add('rv-below'); }
       });
-    } else {
-      sc.querySelectorAll('[data-reveal]').forEach(el => el.classList.add('rv-in'));
+    };
+    if (!sc.__onscroll) {
+      let raf = 0;
+      sc.__onscroll = () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const p = clamp(sc.scrollTop / 120, 0, 1);
+          screen.style.setProperty('--sp', p.toFixed(3));
+          syncReveal();
+          this.text.scrollUpdate(sc);
+        });
+      };
+      sc.addEventListener('scroll', sc.__onscroll, { passive: true });
     }
-    if (!sc.__onscroll) { let raf = 0; sc.__onscroll = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const p = clamp(sc.scrollTop / 120, 0, 1); screen.style.setProperty('--sp', p.toFixed(3)); this.text.scrollUpdate(sc); }); }; sc.addEventListener('scroll', sc.__onscroll, { passive: true }); }
-    sc.__onscroll();
-  }
-  _io(entries) {
-    entries.forEach(e => {
-      const el = e.target;
-      if (e.isIntersecting || e.intersectionRatio >= 0.04) {
-        el.classList.remove('rv-below', 'rv-above');
-        el.classList.add('rv-in');
-      }
-    });
+    sc.__syncReveal = syncReveal;
+    syncReveal();
+    this.text.scrollUpdate(sc);
   }
 }
 
 /* ============================================================== */
-/*  TEXT FX — crisp self-writing titles (zero letter vibration)    */
+/*  TEXT FX — smooth self-writing & scroll-collapsing headings     */
 /* ============================================================== */
-export class TextFX {
-  constructor(isFull) {
-    this.isFull = isFull;
-  }
-  /** split a heading into words → letters (keeps <em> children) */
+class TextFX {
+  constructor(isFull) { this.isFull = isFull; }
   prepare(el) {
     if (el.dataset.fx === 'ready') return;
     const label = el.textContent.trim();
@@ -319,13 +394,10 @@ export class TextFX {
             if (!tok) return;
             if (/^\s+$/.test(tok)) { frag.appendChild(document.createTextNode(' ')); return; }
             const w = document.createElement('span');
-            w.className = 'w';
-            w.setAttribute('aria-hidden', 'true');
+            w.className = 'w'; w.setAttribute('aria-hidden', 'true');
             Array.from(tok).forEach(ch => {
               const c = document.createElement('span');
-              c.className = 'ch';
-              c.style.setProperty('--i', i++);
-              c.textContent = ch;
+              c.className = 'ch'; c.style.setProperty('--i', i++); c.textContent = ch;
               w.appendChild(c);
             });
             frag.appendChild(w);
@@ -335,18 +407,14 @@ export class TextFX {
       });
     };
     walk(el);
-    el.style.setProperty('--n', i);
-    el.dataset.n = i;
-    el.dataset.fx = 'ready';
-    el.style.setProperty('--p', 1);
-    el.classList.remove('is-wave', 'is-writing');
+    el.style.setProperty('--n', i); el.dataset.n = i; el.dataset.fx = 'ready'; el.style.setProperty('--p', 1);
+    el.classList.remove('is-wave');
   }
   prepareAll(root) { root.querySelectorAll('[data-write]').forEach(el => this.prepare(el)); }
-  /** play the entrance write cleanly and lock letters static upon completion */
   playIn(root) {
     root.querySelectorAll('[data-write="enter"]').forEach((el, k) => {
       this.prepare(el);
-      this._tween(el, 0, 1, 520 + (+el.dataset.n || 8) * 30, k * 90);
+      this._tween(el, 0, 1, 520 + (+el.dataset.n || 8) * 28, k * 85);
     });
     this.scrollUpdate(root.querySelector('.screen-scroll') || root);
   }
@@ -356,7 +424,7 @@ export class TextFX {
     });
   }
   _tween(el, from, to, dur, delay = 0) {
-    if (!this.isFull()) { el.style.setProperty('--p', 1); el.classList.remove('is-writing'); return; }
+    if (!this.isFull() || REDUCED()) { el.style.setProperty('--p', 1); el.classList.remove('is-writing'); return; }
     el.classList.add('is-writing');
     const t0 = performance.now() + delay;
     const step = now => {
@@ -368,36 +436,34 @@ export class TextFX {
     requestAnimationFrame(step);
     setTimeout(() => { el.style.setProperty('--p', to); if (to >= 1) el.classList.remove('is-writing'); }, dur + delay + 260);
   }
-  /** scroll-driven headings: reveal once as they scroll into view, then stay rock-steady */
   scrollUpdate(sc) {
     if (!sc || !sc.querySelectorAll) return;
-    const rb = sc === document ? { top: 0, height: innerHeight } : sc.getBoundingClientRect();
-    sc.querySelectorAll('[data-write="scroll"]').forEach(el => {
+    const isDoc = sc === document;
+    const rb = isDoc ? { top: 0, bottom: innerHeight, height: innerHeight } : sc.getBoundingClientRect();
+    if (rb.height < 20) return;
+    const st = isDoc ? (window.scrollY || 0) : (sc.scrollTop || 0);
+    const band = Math.max(64, Math.min(130, rb.height * 0.22));
+    sc.querySelectorAll('[data-write="scroll"]').forEach((el, idx) => {
       this.prepare(el);
-      if (!this.isFull() || el.dataset.written === '1') {
-        el.style.setProperty('--p', 1);
-        el.classList.remove('is-writing');
-        return;
-      }
+      if (!this.isFull() || REDUCED()) { el.style.setProperty('--p', 1); el.classList.remove('is-writing'); return; }
       const r = el.getBoundingClientRect();
-      const p = clamp((rb.top + rb.height * 1.05 - r.top) / Math.max(120, rb.height * 0.34), 0, 1);
-      if (p >= 0.98) {
-        el.dataset.written = '1';
-        el.style.setProperty('--p', 1);
-        el.classList.remove('is-writing');
-      } else {
-        el.classList.add('is-writing');
-        el.style.setProperty('--p', p.toFixed(3));
+      const fromBottom = clamp((rb.bottom - r.top) / band, 0, 1);
+      // Topmost headings stay 100% written before scrolling; only collapse letter-by-letter once scrolled past the top edge
+      let fromTop = 1;
+      if (st > 2 && r.top < rb.top + 4) {
+        const span = Math.max(26, r.height + 10);
+        fromTop = clamp((r.bottom - rb.top + 4) / span, 0, 1);
       }
+      const p = (idx === 0 && st <= 2 && r.top < rb.bottom) ? 1 : Math.min(fromBottom, fromTop);
+      el.style.setProperty('--p', p.toFixed(3));
+      el.classList.toggle('is-writing', p < 0.995);
     });
   }
 }
 
-/* ============================================================== */
-/*  facade                                                         */
-/* ============================================================== */
 export function initFX({ root, getAccent, isFull }) {
   const text = new TextFX(isFull), scroll = new ScrollFX(text), tilt = new Tilt(isFull);
   const veil = new Veil(root.querySelector('#veil')), cursor = new Cursor(root.querySelector('#cursor'), root.querySelector('#aura'), getAccent);
   return { veil, cursor, tilt, scroll, text, isFull };
 }
+export { Veil, Cursor, Tilt, ScrollFX, TextFX };

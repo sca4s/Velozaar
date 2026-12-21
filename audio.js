@@ -113,7 +113,7 @@ export class AudioEngine {
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = (mode === 'boat' || p === 2) ? 950 : 2600;
     lp.connect(this.sfx); if (this.echoSend) lp.connect(this.echoSend);
     const mk = (f, type, vol, dur, att, delay = 0) => {
-      const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
+      const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f * (this._hornPitch || 1);
       const t0 = t + delay;
       g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + att);
       g.gain.setValueAtTime(vol, t0 + dur * 0.62); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
@@ -185,7 +185,7 @@ export class AudioEngine {
     const c = this.ctx; this._engineMode = mode;
     this.engineOsc = c.createOscillator(); this.engineSub = c.createOscillator();
     this.engineFilter = c.createBiquadFilter(); this.engineGain = c.createGain();
-    this.engineOsc.type = mode === 'balloon' ? 'triangle' : 'sawtooth';
+    this.engineOsc.type = (this._engineProfile && this._engineProfile.wave) || (mode === 'balloon' ? 'triangle' : 'sawtooth');
     this.engineSub.type = 'sine';
     this.engineFilter.type = 'lowpass'; this.engineFilter.frequency.value = mode === 'balloon' ? 520 : 760; this.engineFilter.Q.value = 2.2;
     this.engineGain.gain.value = 0.0001;
@@ -211,7 +211,7 @@ export class AudioEngine {
     if (!this._ok() || !this.engineOsc) return;
     const now = performance.now(); if (now - this._pitchT < 45) return; this._pitchT = now;
     const t = this.ctx.currentTime, n = Math.max(0, normalizedSpeed);
-    const base = mode === 'balloon' ? 90 : mode === 'boat' ? 48 : 58;
+    const ep = this._engineProfile; const base = ep ? ep.base : (mode === 'balloon' ? 90 : mode === 'boat' ? 48 : 58);
     const f = base + n * (mode === 'balloon' ? 70 : 150) + nitro * 36;
     this.engineOsc.frequency.setTargetAtTime(f, t, 0.08); this.engineSub.frequency.setTargetAtTime(f * 0.5, t, 0.08);
     this.engineFilter.frequency.setTargetAtTime(500 + n * 1200 + nitro * 700, t, 0.1);

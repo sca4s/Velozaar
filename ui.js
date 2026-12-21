@@ -44,11 +44,37 @@ export class UI {
   attach(game) {
     this.odyssey = new OdysseyBuilder(game, this);
     this.game = game; const p = game.prefs; this.syncAll();
-    document.documentElement.dataset.theme = p.theme; document.documentElement.dataset.skin = p.skin; this.setRiderCode(p.rider, true); document.documentElement.style.setProperty('--blur-k', p.blur);
+    const blurVal = p.blur === undefined ? 0 : p.blur;
+    const contrastVal = p.contrast === undefined ? 1 : p.contrast;
+    document.documentElement.dataset.theme = p.theme; document.documentElement.dataset.skin = p.skin; this.setRiderCode(p.rider, true);
+    document.documentElement.style.setProperty('--blur-k', blurVal);
+    document.documentElement.style.setProperty('--ui-contrast', contrastVal);
     document.body.dataset.device = p.device; document.body.dataset.mode = game.mode; this.setFxLevel();
-    const range = $('[data-range="volume"]'); if (range) range.value = p.audio.volume; const blur = $('[data-range="blur"]'); if (blur) blur.value = p.blur;
+    this._syncRanges();
     ['tune-speed', 'tune-handling', 'tune-recharge'].forEach(id => { const el = document.getElementById(id); if (el) el.value = p.garage.tune[id.split('-')[1]]; });
     const pl = $('#plate-input'); if (pl) pl.value = p.garage.plate;
+  }
+
+  _syncRanges() {
+    const g = this.game; if (!g) return;
+    const p = g.prefs, tech = (g.features && g.features.audioPolish && g.features.audioPolish.cfg) || {};
+    const blurVal = p.blur === undefined ? 0 : p.blur;
+    const contrastVal = p.contrast === undefined ? 1 : p.contrast;
+    const fovVal = p.fov === undefined ? 54 : p.fov;
+    const hudVal = tech.hudScale === undefined ? 1 : tech.hudScale;
+    const musVal = tech.musicVol === undefined ? 0.5 : tech.musicVol;
+    const topVal = tech.touchOpacity === undefined ? 0.9 : tech.touchOpacity;
+    $$('[data-range="volume"]').forEach(el => { el.value = p.audio.volume; });
+    $$('[data-range="blur"]').forEach(el => { el.value = blurVal; });
+    $$('[data-range="contrast"]').forEach(el => { el.value = contrastVal; });
+    $$('[data-range="fov"]').forEach(el => { el.value = fovVal; });
+    $$('[data-range="hudScale"]').forEach(el => { el.value = hudVal; });
+    $$('[data-range="musicVol"]').forEach(el => { el.value = musVal; });
+    $$('[data-range="touchOpacity"]').forEach(el => { el.value = topVal; });
+    this.setBind('valFov', Math.round(fovVal) + '°');
+    this.setBind('valBlur', Math.round(blurVal * 100) + '%');
+    this.setBind('valContrast', Math.round(contrastVal * 100) + '%');
+    this.setBind('valHud', Math.round(hudVal * 100) + '%');
   }
   isFull() { return document.documentElement.dataset.fx === 'full'; }
   setFxLevel() { const g = this.game, full = g && g.perf.fx === 'full' && !REDUCED(); document.documentElement.dataset.fx = full ? 'full' : 'lite'; this.fx && this.fx.cursor.enable(!!(this.fx.cursor.fine)); }
@@ -86,7 +112,7 @@ export class UI {
   radar(list) {
     const c = this.radarCtx; if (!c) return; const W = this.radarEl.width, H = this.radarEl.height; c.clearRect(0, 0, W, H); const rc = getComputedStyle(document.documentElement).getPropertyValue('--a-rgb').trim() || '61,139,255';
     c.strokeStyle = `rgba(${rc},0.28)`; c.lineWidth = 1; for (let i = 1; i <= 3; i++) { c.beginPath(); c.arc(W / 2, H - 4, (H - 8) * i / 3, Math.PI, 2 * Math.PI); c.stroke(); } c.beginPath(); c.moveTo(W / 2, H - 4); c.lineTo(W / 2, 4); c.stroke();
-    list.forEach(([x, d, tag]) => { const ang = Math.PI + (x * 0.5 + 0.5) * Math.PI * 0.9 + Math.PI * 0.05, r = (1 - d) * (H - 10) + 4; const px = W / 2 + Math.cos(ang) * r * (W / H) * 0.5 * 2 * 0.5, py = H - 4 + Math.sin(ang) * r; c.fillStyle = tag === 'traffic' ? `rgba(${rc},0.95)` : '#ffd45a'; c.beginPath(); c.arc(px, py, tag === 'traffic' ? 2 : 3, 0, 7); c.fill(); });
+    list.forEach(([x, d, tag]) => { const ang = Math.PI + (x * 0.5 + 0.5) * Math.PI * 0.9 + Math.PI * 0.05, r = (1 - d) * (H - 10) + 4; const px = W / 2 + Math.cos(ang) * r * (W / H) * 0.5 * 2 * 0.5, py = H - 4 + Math.sin(ang) * r; c.fillStyle = tag === 'oncoming' ? '#ff4d63' : tag === 'same' ? '#39d7ff' : tag === 'traffic' ? `rgba(${rc},0.95)` : '#ffd45a'; c.beginPath(); c.arc(px, py, (tag === 'traffic' || tag === 'same' || tag === 'oncoming') ? 2.2 : 3, 0, 7); c.fill(); });
   }
 
   /* ============================== screens ============================== */
@@ -154,7 +180,7 @@ export class UI {
   _leave(el, strong) {
     const p = el.querySelector('.panel'); if (!p || REDUCED()) return Promise.resolve(); const body = p.querySelector('.panel-body');
     if (body && this.isFull()) body.animate([{ filter: 'blur(0px)' }, { filter: 'blur(10px)' }], { duration: 240, easing: 'ease-in' });
-    return p.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: el.dataset.screen === 'pause' || el.dataset.screen === 'gameover' ? 'translateX(36px)' : 'translateY(-8px) scale(1.03)' }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)' }).finished.catch(() => {});
+    return p.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: el.dataset.screen === 'pause' || el.dataset.screen === 'gameover' || el.dataset.screen === 'settings' ? 'translateX(36px)' : 'translateY(-8px) scale(1.03)' }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)' }).finished.catch(() => {});
   }
   async _enter(el, strong) {
     this._clearAnims(el);
@@ -162,7 +188,7 @@ export class UI {
     if (this.fx && this.fx.text) this.fx.text.reset(el);
     const sc = el.querySelector('.screen-scroll'); if (sc) sc.scrollTop = 0;
     if (p && !REDUCED()) {
-      const side = el.dataset.screen === 'pause' || el.dataset.screen === 'gameover';
+      const side = el.dataset.screen === 'pause' || el.dataset.screen === 'gameover' || el.dataset.screen === 'settings';
       if (body && this.isFull()) body.animate([{ filter: 'blur(10px)' }, { filter: 'blur(0px)', offset: 0.75 }, { filter: 'blur(0px)' }], { duration: 520, easing: 'ease-out' });
       p.animate([{ opacity: 0, transform: side ? 'translateX(40px)' : 'translateY(18px) scale(.965)' }, { opacity: 1, transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.22,1,.36,1)' });
     }
@@ -179,22 +205,22 @@ export class UI {
   _tiles(list, group, action, fn, cls = 'tile') { return list.map(([key, ...rest]) => `<button type="button" class="${cls}" data-group="${group}" data-value="${esc(key)}" data-action="${action}" data-arg="${esc(key)}" aria-pressed="false">${fn(key, ...rest)}</button>`).join(''); }
   _fill(name, html) { $$(`[data-list="${name}"]`).forEach(el => { el.innerHTML = html; }); }
   _buildLists() {
-    this._fill('biomes', BIOME_ORDER.map(k => { const b = BIOMES[k], sw = b.day; const c = n => '#' + (n & 0xffffff).toString(16).padStart(6, '0'); const lockNote = b.lockedSeason && b.lockedSeason !== 'native' ? ` · Always ${SEASON_INFO[b.lockedSeason]?.name || b.lockedSeason}` : (b.lockedSeason === 'native' ? ' · Submerged' : ''); return `<button type="button" class="tile biome" data-group="biome" data-value="${k}" data-action="setBiome" data-arg="${k}" aria-pressed="false" title="${esc(b.tag + lockNote)}"><span class="sw" style="background:linear-gradient(135deg,${c(sw.zenith)},${c(sw.horizon)} 60%,${c(sw.ground)})"></span><i class="fa-solid ${b.icon}"></i><b>${esc(b.name)}</b><small>${esc(b.tag + lockNote)}</small></button>`; }).join(''));
+    this._fill('biomes', BIOME_ORDER.map(k => { const b = BIOMES[k], sw = b.day; const c = n => '#' + (n & 0xffffff).toString(16).padStart(6, '0'); const lockNote = b.lockedSeason && b.lockedSeason !== 'native' ? ` · Always ${SEASON_INFO[b.lockedSeason]?.name || b.lockedSeason}` : (b.lockedSeason === 'native' ? ' · Submerged' : ''); return `<button type="button" class="tile biome" data-tilt="card" data-group="biome" data-value="${k}" data-action="setBiome" data-arg="${k}" aria-pressed="false" title="${esc(b.tag + lockNote)}"><span class="sw" style="background:linear-gradient(135deg,${c(sw.zenith)},${c(sw.horizon)} 60%,${c(sw.ground)})"></span><i class="fa-solid ${b.icon}"></i><b>${esc(b.name)}</b><small>${esc(b.tag + lockNote)}</small></button>`; }).join(''));
     this._fill('times', TIME_MODES.map(k => `<button type="button" class="seg-b" data-group="time" data-value="${k}" data-action="setTime" data-arg="${k}" title="${esc(TIME_INFO[k].note)}"><i class="fa-solid ${TIME_INFO[k].icon}"></i><span>${k === 'cycle' ? 'Dynamic Cycle' : TIME_INFO[k].name}</span></button>`).join(''));
     this._fill('seasons', SEASON_MODES.map(k => `<button type="button" class="seg-b" data-group="season" data-value="${k}" data-action="setSeason" data-arg="${k}" title="${esc(SEASON_INFO[k].note)}"><i class="fa-solid ${SEASON_INFO[k].icon}"></i><span>${k === 'cycle' ? 'Dynamic Seasons' : SEASON_INFO[k].name}</span></button>`).join(''));
     this._fill('diffs', Object.values(DIFFICULTIES).map(d => `<button type="button" class="seg-b" data-group="difficulty" data-value="${d.key}" data-action="setDifficulty" data-arg="${d.key}"><span>${d.name}</span><small>${d.blurb}</small></button>`).join(''));
     this._fill('cameras', CAMERA_VIEWS.map((c, i) => `<button type="button" class="seg-b" data-group="camera" data-value="${i}" data-action="setCamera" data-arg="${i}"><i class="fa-solid ${c.icon}"></i><span>${c.short}</span></button>`).join(''));
     this._fill('riders', Object.values(RIDER_CODES).map(r => `<button type="button" class="chip-rider" data-group="rider" data-value="${r.key}" data-action="setRider" data-arg="${r.key}" aria-label="${r.name}" title="${r.name}: ${r.note}" style="--ra:${r.a};--rb:${r.b}"><i></i><span>${r.name}</span></button>`).join(''));
     this._fill('skins', Object.entries(SKINS).map(([k, n]) => `<button type="button" class="seg-b" data-group="skin" data-value="${k}" data-action="setSkin" data-arg="${k}"><span>${n}</span></button>`).join(''));
-    this._fill('ways', RIDER_WAYS.map((w, i) => { const hs = w.keys.map(k => ALL_PAINTS.find(p => p.key === k).css); return `<button type="button" class="tile way" data-action="applyWay" data-arg="${i}"><span class="dots">${hs.map(h => `<i style="background:${h}"></i>`).join('')}</span><b>${w.name}</b></button>`; }).join(''));
+    this._fill('ways', RIDER_WAYS.map((w, i) => { const hs = w.keys.map(k => ALL_PAINTS.find(p => p.key === k).css); return `<button type="button" class="tile way" data-tilt="card" data-action="applyWay" data-arg="${i}"><span class="dots">${hs.map(h => `<i style="background:${h}"></i>`).join('')}</span><b>${w.name}</b></button>`; }).join(''));
     this._fill('finishes', Object.values(FINISHES).map(f => `<button type="button" class="seg-b" data-group="finish" data-value="${f.key}" data-action="setFinish" data-arg="${f.key}"><span>${f.name}</span></button>`).join(''));
     this._fill('glows', Object.values(GLOWS).map(g => `<button type="button" class="dot-b" data-group="glow" data-value="${g.key}" data-action="setGlow" data-arg="${g.key}" aria-label="${g.name}" title="${g.name}" style="--c:${g.css}"></button>`).join(''));
     this._fill('beams', [['flood', 'Wide flood'], ['razor', 'Razor slits'], ['cross', 'Gothic cross-flare'], ['scan', 'Cyber scanner']].map(([k, n]) => `<button type="button" class="seg-b" data-group="beam" data-value="${k}" data-action="setBeam" data-arg="${k}"><span>${n}</span></button>`).join(''));
     this._fill('trails', Object.entries(TRAILS).map(([k, [n, ic]]) => `<button type="button" class="seg-b" data-group="trail" data-value="${k}" data-action="setTrail" data-arg="${k}"><i class="fa-solid ${ic}"></i><span>${n}</span></button>`).join(''));
     this._fill('liveries', Object.entries(LIVERIES).map(([k, [n, ic]]) => `<button type="button" class="seg-b" data-group="livery" data-value="${k}" data-action="setLivery" data-arg="${k}"><i class="fa-solid ${ic}"></i><span>${n}</span></button>`).join(''));
-    this._fill('drones', Object.entries(DRONES).map(([k, [n, ic, d]]) => `<button type="button" class="tile mini" data-group="drone" data-value="${k}" data-action="setDrone" data-arg="${k}"><i class="fa-solid ${ic}"></i><b>${n}</b><small>${d}</small></button>`).join(''));
+    this._fill('drones', Object.entries(DRONES).map(([k, [n, ic, d]]) => `<button type="button" class="tile mini" data-tilt="card" data-group="drone" data-value="${k}" data-action="setDrone" data-arg="${k}"><i class="fa-solid ${ic}"></i><b>${n}</b><small>${d}</small></button>`).join(''));
     this._fill('archetypes', Object.entries(ARCHETYPES).map(([k, [n, ic]]) => `<button type="button" class="seg-b" data-group="archetype" data-value="${k}" data-action="setArchetype" data-arg="${k}"><i class="fa-solid ${ic}"></i><span>${n}</span></button>`).join(''));
-    this._fill('weapons', WEAPON_ORDER.map(k => { const w = WEAPONS[k]; return `<button type="button" class="tile mini" data-group="weapon" data-value="${k}" data-action="setWeapon" data-arg="${k}"><i class="fa-solid ${w.icon}"></i><b>${w.name}</b><small>${w.note}</small></button>`; }).join(''));
+    this._fill('weapons', WEAPON_ORDER.map(k => { const w = WEAPONS[k]; return `<button type="button" class="tile mini" data-tilt="card" data-group="weapon" data-value="${k}" data-action="setWeapon" data-arg="${k}"><i class="fa-solid ${w.icon}"></i><b>${w.name}</b><small>${w.note}</small></button>`; }).join(''));
     this._fill('intros', Object.entries(INTROS).map(([k, [n, ic]]) => `<button type="button" class="seg-b" data-group="intro" data-value="${k}" data-action="setIntro" data-arg="${k}"><i class="fa-solid ${ic}"></i><span>${n}</span></button>`).join(''));
     this._fill('presets', Object.entries(SHOWROOM_PRESETS).map(([k, p]) => `<button type="button" class="seg-b" data-group="preset" data-value="${k}" data-action="setPreset" data-arg="${k}"><span>${p.name}</span></button>`).join(''));
     this._fill('horns', HORNS.map((n, i) => `<button type="button" class="seg-b" data-group="horn" data-value="${i + 1}" data-action="setHorn" data-arg="${i + 1}"><span>${n}</span></button>`).join(''));
@@ -220,7 +246,7 @@ export class UI {
     const g = this.game; if (!g) return; const mode = g.mode, M = MODES[mode], gr = g.prefs.garage; document.body.dataset.mode = mode; this.syncAll();
     this.setBind('studioTitle', mode === 'car' ? 'Build your ride' : mode === 'boat' ? 'Outfit your boat' : 'Rig your craft'); this.setBind('launchLabel', M.verb); this.setBind('modeName', M.name);
     const table = mode === 'car' ? CARS : mode === 'boat' ? BOATS : CRAFTS, sel = g.vehicleKey();
-    this._fill('vehicles', Object.values(table).map(v => `<button type="button" class="tile veh" data-group="vehicle" data-value="${v.key}" data-action="setVehicle" data-arg="${v.key}" aria-pressed="false"><i class="fa-solid ${v.icon}"></i><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="chip-s">${v.style === 'smooth' ? 'Smooth' : 'Edgy'}</span></button>`).join(''));
+    this._fill('vehicles', Object.values(table).map(v => `<button type="button" class="tile veh" data-tilt="card" data-group="vehicle" data-value="${v.key}" data-action="setVehicle" data-arg="${v.key}" aria-pressed="false"><i class="fa-solid ${v.icon}"></i><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="chip-s">${v.style === 'smooth' ? 'Smooth' : 'Edgy'}</span></button>`).join(''));
     this.setActive('vehicle', sel); const v = table[sel]; this.setBind('vName', v.name); this.setBind('vKlass', v.klass); this.setBind('vDesc', v.desc); this.setBind('vPerk', v.perk); this.setBind('vSpeed', v.speed); this.setBind('vHandling', v.handling); this.setBind('vPower', v.power); this.setBind('vStyle', (v.style === 'smooth' ? 'Smooth shell' : 'Edgy shell'));
     this.setBar('st_speed', v.bars.speed); this.setBar('st_handling', v.bars.handling); this.setBar('st_accel', v.bars.accel);
     this._renderPaint(); this.setActive('finish', gr.finish); this.setActive('glow', gr.glow); this.setActive('beam', gr.beam); this.setActive('trail', gr.trail); this.setActive('livery', gr.livery); this.setActive('drone', gr.drone); this.setActive('archetype', gr.archetype); this.setActive('weapon', gr.weapon); this.setActive('intro', gr.intro); this.setActive('preset', g.showroom ? g.showroom.preset : 'midnight');
@@ -255,13 +281,39 @@ export class UI {
     const g = this.game, root = document.documentElement; if (root.dataset.theme === theme) return;
     const apply = () => { root.dataset.theme = theme; g.prefs.theme = theme; g.save(); this.setActive('theme', theme); const m = $('meta[name="theme-color"]'); if (m) m.content = theme === 'dark' ? '#090a0f' : '#eef2f8'; };
     if (REDUCED() || !this.isFull()) { apply(); return; }
+    let front = document.getElementById('theme-blur-front');
+    if (!front) { front = document.createElement('div'); front.id = 'theme-blur-front'; front.setAttribute('aria-hidden', 'true'); document.body.appendChild(front); }
+    const runBlurFrontier = (dur = 920) => {
+      try { front.getAnimations().forEach(a => a.cancel()); } catch (e) {}
+      front.classList.add('is-on');
+      const anim = front.animate(
+        [
+          { maskPosition: '100% 100%', webkitMaskPosition: '100% 100%', opacity: 0.96 },
+          { maskPosition: '48% 48%', webkitMaskPosition: '48% 48%', opacity: 1, offset: 0.5 },
+          { maskPosition: '0% 0%', webkitMaskPosition: '0% 0%', opacity: 0 }
+        ],
+        { duration: dur, easing: 'cubic-bezier(.32,0,.18,1)', fill: 'forwards' }
+      );
+      anim.finished.catch(() => {}).finally(() => front.classList.remove('is-on'));
+      setTimeout(() => front.classList.remove('is-on'), dur + 140);
+    };
     if (document.startViewTransition) {
-      try { const vt = document.startViewTransition(apply); await vt.ready; root.animate({ maskSize: ['0% 0%, 0% 0%, 0% 0%', '340% 340%, 300% 300%, 320% 320%'], webkitMaskSize: ['0% 0%, 0% 0%, 0% 0%', '340% 340%, 300% 300%, 320% 320%'] }, { duration: 1150, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)', fill: 'forwards' }); return; } catch (e) { apply(); return; }
+      try {
+        const vt = document.startViewTransition(apply);
+        await vt.ready;
+        runBlurFrontier(920);
+        root.animate(
+          { maskPosition: ['100% 100%', '0% 0%'], webkitMaskPosition: ['100% 100%', '0% 0%'] },
+          { duration: 920, easing: 'cubic-bezier(.32,0,.18,1)', pseudoElement: '::view-transition-new(root)', fill: 'forwards' }
+        );
+        return;
+      } catch (e) { apply(); return; }
     }
+    runBlurFrontier(920);
     this.fx.veil.sweep(theme === 'light' ? '238,242,248' : '5,7,11', apply);
   }
   toggleTheme() { this.setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
-  setRiderCode(key, silent) { const r = RIDER_CODES[key] || RIDER_CODES.cobalt, root = document.documentElement; root.dataset.rider = r.key; root.style.setProperty('--a', r.a); root.style.setProperty('--b', r.b); root.style.setProperty('--a-rgb', hexToRgbTriplet(r.a)); root.style.setProperty('--b-rgb', hexToRgbTriplet(r.b)); if (!silent) { this.game.prefs.rider = key; this.game.save(); this.setActive('rider', key); this.game.showroom && this.game.showroom.refresh(); } this.setActive('rider', key); }
+  setRiderCode(key, silent) { const r = RIDER_CODES[key] || RIDER_CODES.cobalt, root = document.documentElement; root.dataset.rider = r.key; root.style.setProperty('--a', r.a); root.style.setProperty('--b', r.b); root.style.setProperty('--a-rgb', hexToRgbTriplet(r.a)); root.style.setProperty('--b-rgb', hexToRgbTriplet(r.b)); if (!silent) { this.game.prefs.rider = key; this.game.save(); this.setActive('rider', key); this.game.showroom && this.game.showroom.refresh(); this.game.features && this.game.features.identity && this.game.features.identity.rebuildPlayerTag(); } this.setActive('rider', key); }
   setSkin(k) { document.documentElement.dataset.skin = k; this.game.prefs.skin = k; this.game.save(); this.setActive('skin', k); }
 
   /* ============================== HUD gestures ============================== */
@@ -276,8 +328,13 @@ export class UI {
   /* ============================== events ============================== */
   _input(e) {
     const t = e.target, g = this.game; if (!g) return;
-    if (t.matches('[data-range="volume"]')) g.setVolume(parseFloat(t.value));
-    else if (t.matches('[data-range="blur"]')) { g.prefs.blur = parseFloat(t.value); document.documentElement.style.setProperty('--blur-k', t.value); g.save(); }
+    if (t.matches('[data-range="volume"]')) { g.setVolume(parseFloat(t.value)); this._syncRanges(); }
+    else if (t.matches('[data-range="blur"]')) { g.prefs.blurUserSet = true; g.setBlur(parseFloat(t.value)); this._syncRanges(); }
+    else if (t.matches('[data-range="contrast"]')) { g.setContrast(parseFloat(t.value)); this._syncRanges(); }
+    else if (t.matches('[data-range="fov"]')) { g.setFov(parseFloat(t.value)); this._syncRanges(); }
+    else if (t.matches('[data-range="hudScale"]')) { g.features && g.features.audioPolish && g.features.audioPolish.setOpt('hudScale', parseFloat(t.value)); this._syncRanges(); }
+    else if (t.matches('[data-range="musicVol"]')) { g.features && g.features.audioPolish && g.features.audioPolish.setOpt('musicVol', parseFloat(t.value)); this._syncRanges(); }
+    else if (t.matches('[data-range="touchOpacity"]')) { g.features && g.features.audioPolish && g.features.audioPolish.setOpt('touchOpacity', parseFloat(t.value)); this._syncRanges(); }
     else if (t.dataset.tune) this._tune(t.dataset.tune, parseFloat(t.value));
     else if (t.id === 'plate-input') { t.value = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); g.prefs.garage.plate = t.value; g.save(); clearTimeout(this._pt); this._pt = setTimeout(() => { g.applyPlate(); g.showroom && g.showroom.refresh(); }, 250); }
     else if (t.id === 'code-input') { t.value = t.value.toUpperCase(); }
@@ -298,6 +355,20 @@ export class UI {
 /* ======================================================================== */
 UI.prototype.actions = {
   chooseDevice(a) { this.game.chooseDevice(a); }, goMode() { this.game.audio.init(); this.game.goMode(); }, quickPlay() { this.game.audio.init(); this.game.launch(); }, chooseMode(a) { this.game.chooseMode(a); }, backDevice() { this.game.goDevice(); }, backMode() { this.game.goMode(); }, launch() { this.game.launch(); },
+  openSettings() {
+    if (this.current === 'settings') { this.actions.closeSettings.call(this); return; }
+    this._settingsReturn = { screen: this.current, wasPlaying: this.game.state === 'PLAYING' };
+    if (this.game.state === 'PLAYING') { this.game.state = 'PAUSED'; this.setState('PAUSED'); this.game.audio.stopEngineSound(); }
+    this.syncAll(); this._syncRanges();
+    this.game.features && this.game.features.uiExt && this.game.features.uiExt.refreshAll();
+    this.go('settings', { quick: true });
+  },
+  closeSettings() {
+    const ret = this._settingsReturn || { screen: 'mode', wasPlaying: false };
+    this._settingsReturn = null;
+    if (ret.wasPlaying) { this.game.resume(); }
+    else { this.go(ret.screen || 'mode', { quick: true }); }
+  },
   launchCircuit() { const c = this.game.progress.circuit(); this.game.circuitSeed = c.seed; this.game.mode = c.mode; this.game.modeCfg = MODES[c.mode]; this.game.launch({ circuit: true }); },
   resumeSaved() { if (!this.game.resumeSavedSession()) this.toast('No saved run', 'fa-circle-info'); }, discardSaved() { this.game.clearSavedSession(); this.refreshMode(); },
   pause() { this.game.pause(); }, resume() { this.game.resume(); }, restart() { this.game.restart(); }, saveLeave() { this.game.saveLeave(); }, toStudio() { this.game.toStudio(); }, revive() { this.game.revive(); }, respawn() { this.game.respawn(); },

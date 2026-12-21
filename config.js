@@ -7,7 +7,7 @@
  * =====================================================================
  */
 
-export const VERSION = '3.0.0';
+export const VERSION = 'release';
 export const SIGNATURE = 'MADE BY SOU.';
 
 /* ------------------------------------------------------------------ */
@@ -111,7 +111,7 @@ export function detectDevice() {
   } catch (e) {}
   const mem = nav.deviceMemory || (coarse ? 3 : 8);
   const cores = nav.hardwareConcurrency || 4;
-  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent || '') || (coarse && Math.min(screen.width, screen.height) < 820);
+  const mobile = (coarse || (nav.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 860)) && Math.min(screen.width, screen.height) < 900;
   let tier = 'high';
   if (mem <= 2 || cores <= 2) tier = 'low';
   else if (mobile || mem <= 4 || cores <= 4) tier = 'mid';

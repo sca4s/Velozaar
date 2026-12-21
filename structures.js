@@ -26,7 +26,7 @@ export const STRUCT_META = {
   glassTunnel:{ len: 116, enclosed: true,  halfW: 70, gap: 980 },
   portal:     { len: 8,   enclosed: false, halfW: 32, gap: 520 },
   stringLamps:{ len: 6,   enclosed: false, halfW: 32, gap: 420 },
-  aqueduct:   { len: 360, enclosed: false, halfW: 140, gap: 1500, valley: true },
+  aqueduct:   { len: 360, enclosed: false, halfW: 152, gap: 1500, valley: true },
   bridge:     { len: 22,  enclosed: false, halfW: 70, gap: 520 },
   crystalGrotto: { len: 96, enclosed: true, halfW: 90, gap: 1000 },
   stormDrain: { len: 80,  enclosed: true,  halfW: 70, gap: 860 },
@@ -44,8 +44,9 @@ export function aqueductProfile(z) {
   const t = (AQ_HALF - a) / AQ_RAMP;
   return t * t * (3 - 2 * t);
 }
-/** Water half-width inside an aqueduct trough, given the open-water half-width. */
-export const AQ_TROUGH = 30.5;
+/** Shared river & aqueduct channel half-width (total width = 116 units) so both maintain exact matching dimensions. */
+export const RIVER_HALF = 58.0;
+export const AQ_TROUGH = RIVER_HALF;
 
 const R = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -167,10 +168,14 @@ function bridge(S, span = 62) {
   return { parts: o };
 }
 function aqueduct(S) {
-  const o = [], step = 12, wallT = 3.2, topY = 2.6;
+  const o = [], step = 12, wallT = 4.2, topY = 3.2, halfW = AQ_TROUGH;
+  // Solid submerged masonry trough floor slab holding the elevated river across the dipped valley
+  o.push(box(0, -1.65, 0, (halfW + wallT) * 2, 1.8, AQ_HALF * 2 - AQ_RAMP * 0.45, S.dark));
   for (let z = -AQ_HALF; z < AQ_HALF; z += step) {
-    const z2 = z + step, p1 = aqueductProfile(z), p2 = aqueductProfile(z2), xin1 = 62 - (62 - AQ_TROUGH) * p1, xin2 = 62 - (62 - AQ_TROUGH) * p2;
-    const bot1 = -AQ_DEPTH * p1 - 1.2, bot2 = -AQ_DEPTH * p2 - 1.2;
+    const z2 = z + step, p1 = aqueductProfile(z), p2 = aqueductProfile(z2);
+    // Maintain exact river half-width (AQ_TROUGH === RIVER_HALF = 58) all the way through
+    const xin1 = halfW, xin2 = halfW;
+    const bot1 = -AQ_DEPTH * p1 - 1.6, bot2 = -AQ_DEPTH * p2 - 1.6;
     [-1, 1].forEach(s => {
       const A = [s * xin1, topY, z], Bv = [s * xin2, topY, z2], Cv = [s * (xin2 + wallT), topY, z2], D = [s * (xin1 + wallT), topY, z];
       o.push(quad(...(s > 0 ? [A, D, Cv, Bv] : [A, Bv, Cv, D]), S.rail, { dbl: true }));                                    // top of wall
@@ -178,13 +183,37 @@ function aqueduct(S) {
       o.push(quad(...(s > 0 ? [[s * (xin1 + wallT), bot1, z], D, Cv, [s * (xin2 + wallT), bot2, z2]] : [[s * (xin1 + wallT), bot1, z], [s * (xin2 + wallT), bot2, z2], Cv, D]), S.dark, { dbl: true })); // outer face
     });
   }
+  const wallMid = halfW + wallT * 0.5;
   for (let z = -AQ_HALF + AQ_RAMP; z <= AQ_HALF - AQ_RAMP; z += 18) {
-    [-1, 1].forEach(s => { o.push(box(s * (AQ_TROUGH + 1.6), -AQ_DEPTH / 2 - 0.6, z, 3.4, AQ_DEPTH + 1.2, 3.6, S.body), box(s * (AQ_TROUGH + 1.6), topY - 0.2, z, 4.2, 0.9, 4.4, S.rail),
-      torus(s * (AQ_TROUGH - 0.12), 0.2, z + 9, 3.2, 0.32, S.dark, { rot: [0, Math.PI / 2, 0], arc: Math.PI, ts: 10, rs: 4 }), box(s * (AQ_TROUGH - 0.1), 0.2, z + 9, 0.1, 0.4, 6.2, S.dark),
-      cyl(s * (AQ_TROUGH + 0.4), 4.6, z, 0.12, 0.14, 4, 0x23262e, { seg: 5 }), box(s * (AQ_TROUGH + 0.4), 7, z, 0.5, 0.7, 0.5, S.glow, { g: true })); });
+    [-1, 1].forEach(s => {
+      o.push(
+        box(s * wallMid, -AQ_DEPTH / 2 - 0.6, z, wallT + 0.6, AQ_DEPTH + 1.8, 4.0, S.body),
+        box(s * wallMid, topY + 0.15, z, wallT + 1.2, 0.9, 4.8, S.rail),
+        torus(s * (halfW - 0.12), 0.35, z + 9, 3.4, 0.34, S.dark, { rot: [0, Math.PI / 2, 0], arc: Math.PI, ts: 10, rs: 4 }),
+        box(s * (halfW - 0.1), 0.35, z + 9, 0.12, 0.42, 6.6, S.dark),
+        torus(s * (halfW + wallT + 0.15), -AQ_DEPTH + 1.5, z + 9, 7.2, 0.9, S.dark, { rot: [0, Math.PI / 2, 0], arc: Math.PI, ts: 12, rs: 4 }),
+        cyl(s * (halfW + 0.6), 5.2, z, 0.13, 0.16, 4.2, 0x23262e, { seg: 5 }),
+        box(s * (halfW + 0.6), 7.6, z, 0.58, 0.78, 0.58, S.glow, { g: true })
+      );
+    });
   }
-  [-AQ_HALF + 6, AQ_HALF - 6].forEach(z => { o.push(box(0, 18, z, 74, 2.4, 5, S.body), box(0, 19.6, z, 74, 0.8, 5.4, S.rail), box(-36, 9, z, 7, 18, 6, S.dark), box(36, 9, z, 7, 18, 6, S.dark), box(0, 14.8, z + 2.6, 22, 0.3, 0.2, S.glow, { g: true }));
-    [-1, 1].forEach(s => { for (let k = -2; k <= 2; k++) o.push(box(s * 36 + k * 1.4, 19.2, z, 0.9, 1.1, 5.2, S.rail)); }); });
+  // Monumental entrance & exit stone portals seated directly on the full-width ±60.1 aqueduct walls
+  const gateSpan = (halfW + wallT) * 2 + 6;
+  [-AQ_HALF + 6, AQ_HALF - 6].forEach(z => {
+    o.push(
+      box(0, 21.5, z, gateSpan, 2.6, 5.4, S.body),
+      box(0, 23.2, z, gateSpan, 0.9, 5.8, S.rail),
+      box(-wallMid, 10.5, z, 7.6, 21, 6.6, S.dark),
+      box(wallMid, 10.5, z, 7.6, 21, 6.6, S.dark),
+      box(0, 18.2, z + 2.8, 36, 0.38, 0.24, S.glow, { g: true }),
+      box(0, 18.2, z - 2.8, 36, 0.38, 0.24, S.glow, { g: true })
+    );
+    [-1, 1].forEach(s => {
+      for (let k = -2; k <= 2; k++) o.push(box(s * wallMid + k * 1.5, 22.8, z, 1.0, 1.2, 5.6, S.rail));
+      // Wing-wall abutments tying seamlessly into the sculpted riverbanks
+      o.push(box(s * (halfW + wallT + 4.5), 1.4, z, 9, 3.8, 5.4, S.dark));
+    });
+  });
   return { parts: o };
 }
 

@@ -68,6 +68,19 @@ export class OdysseyBuilder {
     this.ui.toast('Shuffled 4-Biome Odyssey playlist', 'fa-shuffle');
   }
 
+  setList(list) {
+    if (Array.isArray(list) && list.length >= 2) {
+      const valid = list.filter(k => REAL_BIOMES.includes(k));
+      if (valid.length >= 2) {
+        while (valid.length < 4) valid.push(valid[valid.length % valid.length]);
+        this.g.prefs.odysseyPlaylist = valid.slice(0, 4);
+        this.syncWorld();
+        this.g.save();
+        this.render();
+      }
+    }
+  }
+
   resetDefault() {
     this.g.prefs.odysseyPlaylist = [...DEFAULT_ODYSSEY];
     this.syncWorld();

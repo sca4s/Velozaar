@@ -79,50 +79,97 @@ export class ObstacleField {
   release(o) { const i = this.list.indexOf(o); if (i >= 0) this.list.splice(i, 1); this.scene.remove(o.obj); o.obj.rotation.set(0, 0, 0); o.obj.scale.setScalar(1); o.obj.position.y = 0; (this.pool[o.obj.userData.key] || (this.pool[o.obj.userData.key] = [])).push(o.obj); }
   clear() { while (this.list.length) this.release(this.list[0]); }
   pickClass(mode) { return weighted(WEIGHTS[mode], this.game.rnd()); }
-  /** Spawn an obstacle of `cls` (or random) at z. opts: {x, speed, tag, hp, vx} */
+  _isTwoWay() {
+    const G = this.game;
+    return Boolean(G && (G.twoWayMode || (G.prefs && (G.prefs.twoWay || G.prefs.runMode === 'twoway'))));
+  }
+  /** Spawn an obstacle of `cls` (or random) at z. opts: {x, speed, tag, hp, vx, dir} */
   spawn(mode, z, opts = {}) {
     const G = this.game, cls = opts.cls || this.pickClass(mode);
     const avoid = G.playerPaint(); const color = opts.color !== undefined ? opts.color : pickDistinctColor(TRAFFIC_COLORS, avoid, 150, G.rnd);
     const obj = this._acquire(opts.model || mode, cls, color), u = obj.userData;
     const lvl = 1 + G.level * 0.04, df = G.diff.speed;
-    const base = mode === 'car' ? 14 + G.rnd() * 16 : mode === 'boat' ? 7 + G.rnd() * 9 : 6 + G.rnd() * 10;
-    const o = { obj, cls, mode, x: opts.x !== undefined ? opts.x : (G.rnd() - 0.5) * 42, z, sp: (opts.speed !== undefined ? opts.speed : base) * df * lvl, vx: opts.vx || 0, hx: u.hx, hz: u.hz, hp: opts.hp || 1, tag: opts.tag || 'traffic', homing: !!opts.homing, ghost: 0, falling: opts.falling || 0,
+    const twoWay = this._isTwoWay();
+    const isStatic = cls === 'rock' || cls === 'buoy' || cls === 'log' || cls === 'crate';
+    const xPos = opts.x !== undefined ? opts.x : (G.rnd() - 0.5) * 42;
+    const tag = opts.tag || 'traffic';
+    // In 2-Way Traffic Mode (Indian left-side driving): left lanes (x < 0) travel same direction (-1), right lanes (x >= 0) oncoming (+1)
+    let dir = opts.dir !== undefined ? opts.dir : 1;
+    if (opts.dir === undefined && twoWay && tag === 'traffic' && !isStatic && cls !== 'train') {
+      dir = xPos < 0 ? -1 : 1;
+    }
+    const baseSame = mode === 'car' ? 14 + G.rnd() * 11 : mode === 'boat' ? 8 + G.rnd() * 7 : 7 + G.rnd() * 7;
+    const baseOn = mode === 'car' ? 14 + G.rnd() * 16 : mode === 'boat' ? 7 + G.rnd() * 9 : 6 + G.rnd() * 10;
+    const rawSp = opts.speed !== undefined ? opts.speed : (dir === -1 ? baseSame : baseOn);
+    const sp = dir === -1 ? Math.min(28, rawSp * (0.85 + df * 0.15)) : rawSp * df * lvl;
+    const o = { obj, cls, mode, x: xPos, z, sp, dir, vx: opts.vx || 0, hx: u.hx, hz: u.hz, hp: opts.hp || 1, tag, homing: !!opts.homing, ghost: 0, falling: opts.falling || 0,
       yieldT: 0, yieldV: 0, blinkT: 0, weaveT: 2 + G.rnd() * 5, weaveV: 0, frozenT: 0, pingT: 0, passed: false, bob: G.rnd() * 6.28, lift: 0, dead: false, y: 0, data: opts.data || null };
-    if (cls === 'train') obj.rotation.y = 0; else if (cls === 'rock' || cls === 'buoy' || cls === 'log' || cls === 'crate') obj.rotation.y = G.rnd() * 6.28; else obj.rotation.y = Math.PI;
+    if (cls === 'train' || dir === -1) obj.rotation.y = 0; else if (isStatic) obj.rotation.y = G.rnd() * 6.28; else obj.rotation.y = Math.PI;
     obj.position.set(o.x, mode === 'balloon' ? 5.6 + G.rnd() * 4 : mode === 'boat' ? 0.35 : 0, z); o.y = obj.position.y; o.baseY = o.y;
     obj.visible = true; this.scene.add(obj); this.list.push(o); return o;
   }
   /** Fill up to the wanted count at far distances. */
   topUp(mode, want) {
-    let n = 0; while (this.list.length < want && n++ < 6) { const z = -310 - this.game.rnd() * 60; const x = (this.game.rnd() - 0.5) * 42; if (this.list.some(o => Math.abs(o.z - z) < 18 && Math.abs(o.x - x) < 9)) continue; this.spawn(mode, z, { x }); }
+    const twoWay = this._isTwoWay();
+    const lanes = [-17.25, -5.75, 5.75, 17.25];
+    let n = 0;
+    while (this.list.length < want && n++ < 6) {
+      const z = -310 - this.game.rnd() * 65;
+      const x = twoWay && mode === 'car'
+        ? lanes[(this.game.rnd() * 4) | 0] + (this.game.rnd() - 0.5) * 1.1
+        : (this.game.rnd() - 0.5) * 42;
+      if (this.list.some(o => Math.abs(o.z - z) < (twoWay ? 24 : 18) && Math.abs(o.x - x) < (twoWay ? 7.5 : 9))) continue;
+      this.spawn(mode, z, { x });
+    }
   }
   update(dt, scroll, px) {
-    const G = this.game, T = G.time;
+    const G = this.game, T = G.time, twoWay = this._isTwoWay();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const o = this.list[i], u = o.obj.userData; if (o.dead) { this.release(o); continue; }
       const k = o.frozenT > 0 ? 0.0 : 1;                       // frozen = stopped in the water / road (relative to the world)
-      o.prevZ = o.z; o.z += (scroll + o.sp * k) * dt;
+      o.prevZ = o.z;
+      o.z += (o.dir === -1 ? (scroll - o.sp * k) : (scroll + o.sp * k)) * dt;
       // lateral behaviours: weave (with hazard-light telegraph), yield (horn), homing (interceptors)
       if (o.tag === 'traffic' && o.cls !== 'motorcycle' && o.mode === 'car' && o.weaveT !== undefined && o.z > -230 && o.z < -30) {
-        o.weaveT -= dt; if (o.weaveT < 0 && o.blinkT <= 0 && G.rnd() < 0.5) { o.blinkT = 0.9; o.weaveV = (G.rnd() > 0.5 ? 1 : -1) * (6 + G.rnd() * 5); o.weaveT = 99; }
+        o.weaveT -= dt;
+        if (o.weaveT < 0 && o.blinkT <= 0 && G.rnd() < 0.5) {
+          o.blinkT = 0.9;
+          if (twoWay) {
+            // Change lanes strictly within own side of the double amber divider
+            const tgt = o.dir === -1 ? (o.x < -11.5 ? -5.75 : -17.25) : (o.x > 11.5 ? 5.75 : 17.25);
+            o.weaveV = Math.sign(tgt - o.x) * (6.5 + G.rnd() * 3.5);
+          } else {
+            o.weaveV = (G.rnd() > 0.5 ? 1 : -1) * (6 + G.rnd() * 5);
+          }
+          o.weaveT = 99;
+        }
       }
       if (o.blinkT > 0) { o.blinkT -= dt; if (o.blinkT <= 0) { o.vx = o.weaveV; o.weaveHold = 1.2; } }
       if (o.weaveHold > 0) { o.weaveHold -= dt; if (o.weaveHold <= 0) { o.vx = 0; o.weaveV = 0; } }
-      if (o.yieldT > 0) { o.yieldT -= dt; o.x += o.yieldV * dt; } 
+      if (o.yieldT > 0) { o.yieldT -= dt; o.x += o.yieldV * dt; }
       if (o.homing && o.z > -190 && o.z < -4) o.x += Math.max(-9, Math.min(9, (px - o.x) * 0.9)) * dt;
-      o.x += o.vx * dt; if (o.cls !== 'train') o.x = Math.max(-26, Math.min(26, o.x));
+      o.x += o.vx * dt;
+      if (o.cls !== 'train') {
+        if (twoWay && o.tag === 'traffic' && o.mode === 'car' && o.yieldT <= 0) {
+          o.x = o.dir === -1 ? Math.max(-21.2, Math.min(-3.0, o.x)) : Math.max(3.0, Math.min(21.2, o.x));
+        } else {
+          o.x = Math.max(-26, Math.min(26, o.x));
+        }
+      }
       if (o.frozenT > 0) { o.frozenT -= dt; if (o.frozenT <= 0) G.freezeVisual(o, false); } if (o.pingT > 0) o.pingT -= dt; if (o.ghost > 0) o.ghost -= dt;
       if (o.falling > 0) { o.falling -= dt; o.lift = Math.max(0, o.falling * 14); }
       const bobY = o.mode === 'boat' ? Math.sin(T * 1.8 + o.bob) * (u.bob || 0.1) : 0;
       const wob = o.mode === 'balloon' ? Math.sin(T * 1.6 + o.bob) * 0.8 : 0;
       o.obj.position.set(o.x, o.baseY + bobY + wob + o.lift, o.z); o.y = o.obj.position.y;
-      o.obj.rotation.z = o.mode === 'boat' ? Math.sin(T * 1.4 + o.bob) * 0.06 : (o.vx * 0.012 + (o.frozenT > 0 ? 0 : 0));
+      o.obj.rotation.z = o.mode === 'boat' ? Math.sin(T * 1.4 + o.bob) * 0.06 : (o.vx * 0.012);
       // spinning wheels / rotors / wings
-      const sp = u.spin, w = u.wheels; for (let j = 0; j < w.length; j++) w[j].rotation.x += (scroll + o.sp) * dt * 2.2;
+      const sp = u.spin, w = u.wheels;
+      const wheelV = o.dir === -1 ? -o.sp * k : (scroll + o.sp * k);
+      for (let j = 0; j < w.length; j++) w[j].rotation.x += wheelV * dt * 2.2;
       if (sp.length) { if (o.cls === 'drone') for (let j = 0; j < sp.length; j++) sp[j].rotation.y += 60 * dt; else if (o.cls === 'bird') for (let j = 0; j < sp.length; j++) sp[j].rotation.z = Math.sin(T * 9 + o.bob) * 0.7 * (sp[j].userData.side || 1); }
       const bl = u.blink; if (bl && bl.length) { const siren = o.cls === 'interceptor' || o.cls === 'patrol'; const on = siren ? true : o.blinkT > 0 || (o.weaveHold > 0); const ph = Math.floor(T * (siren ? 9 : 5)) % 2;
         for (let j = 0; j < bl.length; j++) { bl[j].visible = on && (siren || ph === 0); if (siren) bl[j].material = ph === (j % 2) ? this.kit.sirenMat(0xff2a3a) : this.kit.sirenMat(0x2a6bff); } }
-      if (o.z > 30) { this.release(o); if (G.onObstaclePassed) G.onObstaclePassed(o); }
+      if (o.z > 30 || o.z < -440) { this.release(o); if (o.z > 30 && G.onObstaclePassed) G.onObstaclePassed(o); }
     }
   }
 }

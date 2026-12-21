@@ -26,8 +26,8 @@ const SMALL = new Set(['motorcycle', 'hatchback', 'log', 'buoy', 'bird', 'drone'
 const KIND = { car: 'car', balloon: 'balloon', boat: 'boat' };
 
 export const DEFAULT_PREFS = {
-  quality: 'hd', device: null, theme: 'dark', rider: 'cobalt', skin: 'obsidian', blur: 1, difficulty: 'street', biome: 'cyberdrift', time: 'night', season: 'native', mode: 'car',
-  camera: 0, randomize: true, adaptive: true, zen: false, auto: false, gyro: false, hornPreset: 1, engineVoice: 1, radio: 'off',
+  quality: 'hd', device: null, theme: 'dark', rider: 'cobalt', skin: 'obsidian', blur: 0, contrast: 1, fov: 54, difficulty: 'street', biome: 'cyberdrift', time: 'night', season: 'native', mode: 'car',
+  camera: 0, randomize: true, adaptive: true, zen: false, auto: false, gyro: false, twoWay: false, hornPreset: 1, engineVoice: 1, radio: 'off',
   garage: { car: 'coupe', balloon: 'balloon', boat: 'speedboat', paint: DEFAULT_PAINT.slice(), finish: 'metallic', glow: 'ice', beam: 'flood', plate: 'VELOZ', trail: 'ember', drone: 'none', livery: 'none', archetype: 'balanced', tune: { speed: 0.5, handling: 0.5, recharge: 0.5 }, intro: 'drop', weapon: 'plasma' },
   audio: { volume: 0.9, muted: false }
 };
@@ -37,7 +37,9 @@ export class Game {
   /** @param {{canvas:HTMLCanvasElement, ui:Object, audio:Object}} o */
   constructor(o) {
     this.canvas = o.canvas; this.ui = o.ui; this.audio = o.audio; this.dev = detectDevice();
-    this.prefs = mergeDeep(DEFAULT_PREFS, store.getJSON(STORAGE.prefs, {}));
+    const _savedPrefs = store.getJSON(STORAGE.prefs, {});
+    if (_savedPrefs && _savedPrefs.blur === 1 && !_savedPrefs.blurUserSet) _savedPrefs.blur = 0;
+    this.prefs = mergeDeep(DEFAULT_PREFS, _savedPrefs);
     const legacyGfx = store.get(STORAGE.gfx, null); if (legacyGfx && !store.getJSON(STORAGE.prefs, null)) this.prefs.quality = legacyGfx === 'ld' ? 'ld' : 'hd';
     if (!this.prefs.device) this.prefs.device = this.dev.coarse ? 'touch' : 'keyboard';
     this.perf = perfProfile(this.prefs.quality, this.dev); this.state = 'BOOT'; this.prevState = null; this.mode = this.prefs.mode; this.modeCfg = MODES[this.mode];
@@ -68,7 +70,8 @@ export class Game {
     this.world.onBiomeChange = (key, name, gate) => this._onBiome(key, name, gate); this.world.onStructPass = s => this._onStruct(s); this.world.onThunder = f => { this.audio.playThunder(); this.ui.flash && this.ui.flash('lightning'); };
     this.rigs = {}; this.rig = null; this.iceGeo = new THREE.BoxGeometry(1, 1, 1); this.iceMat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.42, depthWrite: false });
     this.totalCredits = Vault.getBalance();
-    this.world.setMode(this.mode); if (this.prefs.odysseyEnabled) this.world.setOdysseyPlaylist(this.prefs.odysseyPlaylist); this.world.setBiome(this.prefs.odysseyEnabled ? 'tour' : this.prefs.biome, true); this.world.setTimeMode(this.prefs.time); this.world.setSeasonMode(this.prefs.season);
+    this.twoWayMode = Boolean(this.prefs.twoWay || this.prefs.runMode === 'twoway');
+    this.world.setMode(this.mode); this.world.setTwoWay(this.twoWayMode); if (this.prefs.odysseyEnabled) this.world.setOdysseyPlaylist(this.prefs.odysseyPlaylist); this.world.setBiome(this.prefs.odysseyEnabled ? 'tour' : this.prefs.biome, true); this.world.setTimeMode(this.prefs.time); this.world.setSeasonMode(this.prefs.season);
     this.audio.setVolume(this.prefs.audio.volume); this.audio.setMuted(this.prefs.audio.muted); this.audio.hornPreset = this.prefs.hornPreset;
     this.applyGarage(true); this.arsenal.setDrone(this.prefs.garage.drone); this.arsenal.weapon = this.prefs.garage.weapon || 'plasma';
     this.resize(); window.addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'PLAYING') this.pause(); this.audio.suspend(); } else this.audio.resume(); });
@@ -142,6 +145,16 @@ export class Game {
   cycleCamera() { this.setCamera(this.prefs.camera + 1); this.audio.playUITap(); }
   toggleMute() { const m = this.audio.toggleMute(); this.prefs.audio.muted = m; this.save(); this.ui.setMuted && this.ui.setMuted(m); }
   setVolume(v) { this.prefs.audio.volume = v; this.audio.setVolume(v); this.save(); }
+  setFov(v) { this.prefs.fov = clamp(Number(v) || 54, 42, 80); this.save(); }
+  setBlur(v) { this.prefs.blur = clamp(Number(v) || 0, 0, 2); document.documentElement.style.setProperty('--blur-k', this.prefs.blur); this.save(); }
+  setContrast(v) { this.prefs.contrast = clamp(Number(v) || 1, 0.75, 1.45); document.documentElement.style.setProperty('--ui-contrast', this.prefs.contrast); this.save(); }
+  setTwoWay(on) {
+    this.prefs.twoWay = !!on;
+    this.twoWayMode = Boolean(this.prefs.twoWay || this.prefs.runMode === 'twoway');
+    this.world && this.world.setTwoWay && this.world.setTwoWay(this.twoWayMode);
+    this.save();
+    this.ui && this.ui.setActive && this.ui.setActive('twoWay', this.twoWayMode ? 'on' : 'off');
+  }
   setGarage(patch) { Object.assign(this.prefs.garage, patch); this.save(); this.applyGarage(false); }
 
   /* =============================== state machine =============================== */
@@ -160,6 +173,8 @@ export class Game {
     if (opts.circuit) { const c = this.progress.circuit(); this.mode = c.mode; this.modeCfg = MODES[this.mode]; this.world.setMode(this.mode); this.prefs.season = c.season; this.world.setSeasonMode(c.season); this.world.setTimeMode(c.time); this.world.setBiome(c.biome, true); this.applyGarage(false); }
     const wk = weekendMod(); if (wk && wk.creditMul) this.weekendMul = wk.creditMul; else this.weekendMul = 1;
     this.shields = (this.perks.shields || 0); this.nitro = TUNING.nitroMax * 0.6; this.runTime = 0; this.progress.startRun(); this.arsenal.reset(); this.arsenal.setDrone(this.prefs.garage.drone); this.arsenal.weapon = this.prefs.garage.weapon || 'plasma';
+    this.twoWayMode = Boolean(this.prefs.twoWay || this.prefs.runMode === 'twoway');
+    this.world && this.world.setTwoWay && this.world.setTwoWay(this.twoWayMode);
     this.obstacles.clear(); this.collectibles.clear(); this.projectiles.clear(); this.particles.clear(); this.enc.reset(); this.input.reset();
     if (this.wagerOn && Vault.spendDiamonds(5)) { this.wager = 5; this.totalCredits = Vault.getBalance(); }
     if (this.prefs.randomize && !opts.keepBiome && !opts.circuit && this.prefs.biome !== 'tour') { /* keep the chosen world: respawn randomisation happens in respawn() */ }
@@ -213,9 +228,13 @@ export class Game {
     this.particles.burst(this.px, M.hitY + this.py, 0, 26, [0xffd45a, 0xfff1b8, 0xffffff], 14, 0.5, 1.0, -2, true);
   }
   nearMiss(o, dx) {
-    const pb = dx < o.hx + 1.15 + 0.9; this.progress.event('near', 1); this.progress.run.scrapPts += 40; this.addCombo(1); const pts = 20 * Math.min(this.combo, 10); this.addScore(pts); this.arsenal.addCap(pb ? 14 : 8);
-    this.ui.popup && this.ui.popup((pb ? 'POINT-BLANK ×' : 'CLOSE CALL ×') + this.combo, pb ? 'gold' : 'cyan'); this.audio.playCombo(this.combo); this.vibrate(14); this.ui.edgePulse && this.ui.edgePulse(o.x > this.px ? 'right' : 'left', 0.7);
-    this.nitro = Math.min(TUNING.nitroMax, this.nitro + 3);
+    const pb = dx < o.hx + 1.15 + 0.9; const oncoming2W = this.twoWayMode && o.dir === 1 && o.tag === 'traffic';
+    this.progress.event('near', 1); this.progress.run.scrapPts += 40; this.addCombo(1);
+    const pts = Math.round(20 * Math.min(this.combo, 10) * (oncoming2W ? 1.5 : 1));
+    this.addScore(pts); this.arsenal.addCap(pb ? 14 : oncoming2W ? 11 : 8);
+    const label = pb ? 'POINT-BLANK ×' : oncoming2W ? 'ONCOMING DODGE ×' : 'CLOSE CALL ×';
+    this.ui.popup && this.ui.popup(label + this.combo, (pb || oncoming2W) ? 'gold' : 'cyan'); this.audio.playCombo(this.combo); this.vibrate(14); this.ui.edgePulse && this.ui.edgePulse(o.x > this.px ? 'right' : 'left', 0.7);
+    this.nitro = Math.min(TUNING.nitroMax, this.nitro + (oncoming2W ? 5 : 3));
   }
   onObstaclePassed(o) { if (o.tag === 'convoy' || o.tag === 'interceptor') { /* missed bounty */ } }
   _onBiome(key, name, gate) { this.ui.setBind && this.ui.setBind('biome', name); this.ui.setActive && this.ui.setActive('biomeNow', key); if (this.state === 'PLAYING' || this.state === 'PAUSED') { this.ui.popup && this.ui.popup(name.toUpperCase(), 'gold'); this.audio.playPortal(); if (gate) { this.ui.ripple && this.ui.ripple(); this.kickFov = 16; this.shake(0.3); } } }
@@ -516,7 +535,7 @@ export class Game {
     const rx = (this.rnd() - 0.5) * sk * 1.4, ry = (this.rnd() - 0.5) * sk * 1.1; cam.position.set(this.camPos.x + rx, this.camPos.y + ry, this.camPos.z);
     this.camLook.x += (this.px * 0.8 - this.camLook.x) * k; this.camLook.y += (ly - this.camLook.y) * k; this.camLook.z = lz; cam.lookAt(this.camLook);
     cam.rotateZ(clamp(this.vx * 0.0016, -0.05, 0.05) + (calm ? 0 : 0));
-    const ratioFov = portrait ? 10 : narrow ? (1.38 - aspect) * 12 : aspect > 1.9 ? -Math.min(5, (aspect - 1.9) * 6) : 0; const fovT = 54 + ratioFov + (this.speed - 46) * 0.12 + (this.nitroOn || this.surge > 0 ? 9 : 0) + this.kickFov; this.kickFov = Math.max(0, this.kickFov - dt * 22); cam.fov += (fovT - cam.fov) * (1 - Math.exp(-6 * dt)); cam.updateProjectionMatrix();
+    const ratioFov = portrait ? 10 : narrow ? (1.38 - aspect) * 12 : aspect > 1.9 ? -Math.min(5, (aspect - 1.9) * 6) : 0; const baseFov = Number(this.prefs.fov) || 54; const fovT = baseFov + ratioFov + (this.speed - 46) * 0.12 + (this.nitroOn || this.surge > 0 ? 9 : 0) + this.kickFov; this.kickFov = Math.max(0, this.kickFov - dt * 22); cam.fov += (fovT - cam.fov) * (1 - Math.exp(-6 * dt)); cam.updateProjectionMatrix();
   }
   _audioTick(dt) {
     this._engT -= dt; if (this._engT > 0) return; this._engT = 0.06;
@@ -538,7 +557,7 @@ export class Game {
     u.setState2 && u.setState2({ nitro: this.nitroOn, ascend: this.ascendT > 0, enclosed: this.world.enclosed > 0.3, highBeam: hiOn, focus: this.arsenal.focusT > 0, detour: this.detourT > 0, rain: (this.world.n.rain + this.world.front.rain) > 0.3 });
     u.speedFx && u.speedFx(clamp((this.speed - 52) / 70, 0, 1) + (this.nitroOn ? 0.35 : 0));
     // radar blips + bezel: nearest hazards
-    if (u.radar) { const r = []; this.obstacles.list.forEach(o => { if (o.z < 0 && o.z > -140) r.push([o.x / 26, -o.z / 140, o.tag]); }); u.radar(r); }
+    if (u.radar) { const r = []; this.obstacles.list.forEach(o => { if (o.z < 0 && o.z > -140) { const rt = (this.twoWayMode && o.tag === 'traffic') ? (o.dir === -1 ? 'same' : 'oncoming') : o.tag; r.push([o.x / 26, -o.z / 140, rt]); } }); u.radar(r); }
     if (u.edgeDanger) { let l = 0, rr = 0; this.obstacles.list.forEach(o => { if (o.z < -8 && o.z > -60) { const dx = o.x - this.px; if (dx > -9 && dx < 0) l = Math.max(l, 1 - Math.abs(o.z + 8) / 52); else if (dx >= 0 && dx < 9) rr = Math.max(rr, 1 - Math.abs(o.z + 8) / 52); } }); u.edgeDanger(l, rr); }
   }
 }
